@@ -746,7 +746,8 @@ ${config.brief ? "- Brief mode: they want answers short and sharp. One or two se
 ${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}${preferences.length ? `\nHow they want it:\n${preferences.map((p) => `- ${p.id}: ${p.text}`).join('\n')}` : ''}${recent.length ? `\nRecent work:\n${recent.map((r) => `- ${dateLine(r.at)}: ${r.digest}`).join('\n')}` : ''}${working ? `\n${working}` : ''}`;
   return { turn, memory };
 };
-const system = () => stablePrompt() + secondBrainBlock(brain());
+const system = () => stablePrompt() + secondBrainBlock(brain()) + profileBlock();
+const profileBlock = () => { try { const t = readFileSync(path.join(path.dirname(CONFIG_PATH), 'JARVIS_PROFILE.md'), 'utf8').trim(); return t ? '\n\n' + t : ''; } catch { return ''; } };
 const LIVE_OPEN = '<live-state>', LIVE_CLOSE = '</live-state>';
 const stripLive = (text) => (typeof text === 'string' && text.startsWith(LIVE_OPEN) ? text.slice(text.indexOf(LIVE_CLOSE) + LIVE_CLOSE.length).replace(/^\n+/, '') : text);
 // Each request's live block is made once and kept on that message from then on, so earlier messages
