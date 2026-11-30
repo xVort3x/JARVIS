@@ -582,9 +582,9 @@
         btn(create ? 'Create' : 'Save', save, { k: 'sbsave', kind: 'primary', disabled: !sb.form.root || SB_LOCS.some(([k]) => sb.status?.[k]?.status === 'bad') })), null),
     ];
   }
-  function skillsPage() { return [group('Skills', 'Learned how-tos the chat follows.', null, el('p', { className: 'empty', textContent: 'Skills are saved in the sidecar; manage them from the chat.' })]; }
-  function mcpPage() { return [group('MCP', 'Connected servers and their tools.', null, el('p', { className: 'empty', textContent: 'MCP servers are managed from the chat.' })]; }
-  function subagentsPage() { return [group('Subagents', 'Specialists the chat hands background work to.', null, el('p', { className: 'empty', textContent: 'Subagents run with smaller models; configure from the chat.' })]; }
+  function skillsPage() { return [group('Skills', 'Learned how-tos the chat follows.', null, el('p', { className: 'empty', textContent: 'Skills are saved in the sidecar; manage them from the chat.' }))]; }
+  function mcpPage() { return [group('MCP', 'Connected servers and their tools.', null, el('p', { className: 'empty', textContent: 'MCP servers are managed from the chat.' }))]; }
+  function subagentsPage() { return [group('Subagents', 'Specialists the chat hands background work to.', null, el('p', { className: 'empty', textContent: 'Subagents run with smaller models; configure from the chat.' }))]; }
   function modelPage() {
     const on = state.providers.filter((p) => p.on);
     const model = state.model ? `${state.model.provider}:${state.model.id}` : '';
