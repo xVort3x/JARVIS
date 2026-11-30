@@ -1,31 +1,29 @@
-// Spoken replies through OpenRouter's speech endpoint (the user's own OpenRouter key), with HeyGen's voices behind it.
-// There's no live socket: each sentence is its own request, started the moment it's said, a few at a time. The whole
-// PCM comes back with the response (not as a stream), and it's handed on strictly in the order the sentences were said:
-// the first one plays as soon as it lands, the ones behind it wait their turn. Raw 16-bit mono PCM at 24 kHz, the same
-// rate as the other voices. Same shape as FishVoice and GeminiVoice, so the speaker can use either.
-import { GEMINI_PITCH, GEMINI_RATE } from './gemini.mjs';
+// Spoken replies through OpenRouter's speech endpoint (the user's own OpenRouter key), with Fish Audio's Drama 3
+// behind it. There's no live socket: each sentence is its own request, started the moment it's said, a few at a time.
+// The whole PCM comes back with the response (not as a stream), and it's handed on strictly in the order the sentences
+// were said: the first one plays as soon as it lands, the ones behind it wait their turn. Raw 16-bit mono PCM at
+// 44.1 kHz (verified against the endpoint's content-type for this model; the other providers are 24 kHz). Same shape
+// as FishVoice and GeminiVoice, so the speaker can use either.
+import { GEMINI_PITCH } from './gemini.mjs';
 
 export const OPENROUTER_API = 'https://openrouter.ai/api/v1';
-// HeyGen's Voice Turbo through OpenRouter: low latency, free tier, PCM only.
-export const OPENROUTER_MODELS = ['heygen/heygen-voice-1-turbo'];
+// Fish Audio's Drama 3 through OpenRouter: directed voice performances, PCM only.
+export const OPENROUTER_MODELS = ['fish-audio/drama-3'];
 export const OPENROUTER_MODEL = OPENROUTER_MODELS[0];
-export const OPENROUTER_RATE = GEMINI_RATE;
+// Drama 3 answers at 44.1 kHz; the overlay plays each chunk at the rate it's told.
+export const OPENROUTER_RATE = 44100;
 // Played a little fast so the voice sits higher, exactly like the Gemini provider's (see gemini.mjs).
 export const OPENROUTER_PITCH = GEMINI_PITCH;
-export const OPENROUTER_PACE = null; // HeyGen has no instruction field; pace comes from the text itself
-export const OPENROUTER_DEFAULT_VOICE = 'gareth';
-export const OPENROUTER_VOICES = [
-  { id: 'gareth', style: 'Warm British' }, { id: 'lucian', style: 'Clear American' },
-  { id: 'weston', style: 'Confident' }, { id: 'bram', style: 'Deep' },
-  { id: 'nadine', style: 'Bright' }, { id: 'tabitha', style: 'Soft' },
-  { id: 'noelle', style: 'Friendly' }, { id: 'meredith', style: 'Calm' },
-  { id: 'sabrina', style: 'Energetic' }, { id: 'vincent', style: 'Authoritative' },
-];
+export const OPENROUTER_PACE = null; // pace comes from the text itself; instructions stay unset
+// Drama 3 takes no named voices: its `voice` field is a Fish reference id, and sent at all it must be a real one
+// (anything else is a 400 "Reference not found"), so the request simply leaves it out and Fish uses its own voice.
+export const OPENROUTER_DEFAULT_VOICE = null;
+export const OPENROUTER_VOICES = [];
 const MAX_IN_FLIGHT = 3;
 
-// The documented body of POST /audio/speech. instructions is free text (tone, pacing, emotion); HeyGen ignores it.
+// The documented body of POST /audio/speech. instructions is free text (tone, pacing, emotion).
 export const speechRequest = (text, { voice = OPENROUTER_DEFAULT_VOICE, model = OPENROUTER_MODEL, instructions = null } = {}) => ({
-  model, input: text, voice, response_format: 'pcm', ...(instructions ? { instructions } : {}),
+  model, input: text, response_format: 'pcm', ...(voice ? { voice } : {}), ...(instructions ? { instructions } : {}),
 });
 
 /** Is the key good, and what's left on it? Never throws. Same answer shape as fishAccount and geminiAccount. */
@@ -55,7 +53,8 @@ export class OpenRouterVoice {
 
   say(text) {
     if (this.state !== 'open') return;
-    // HeyGen reads the text as-is; keep it plain (no inline cue tags).
+    // The app's [cue] tags are for the look's other voices; Drama 3 is given plain lines (its own direction field
+    // stays unset), and a line with nothing but a cue or punctuation is not worth a request.
     const s = String(text ?? '').replace(/\[[^\]]*\]\s*/g, '').trim();
     if (!/[\p{L}\p{N}]/u.test(s)) return;
     this.jobs.push({ text: s, chunks: [], state: 'waiting', odd: null });

@@ -309,7 +309,7 @@ function aimSpeaker(id) {
   speech.setProvider(id);
   if (TTS[id]?.local) speech.setLocalVoice(studioVoice());
   else if (id === 'gemini') { speech.setVoice(geminiVoice()); speech.setModel(config.geminiModel); }
-  else if (id === 'openrouter') speech.setVoice(OPENROUTER_DEFAULT_VOICE); // HeyGen's voices, its default model
+  else if (id === 'openrouter') speech.setVoice(OPENROUTER_DEFAULT_VOICE); // Fish's Drama 3: no named voice to pick
   else if (id === 'elevenlabs') { speech.setVoice(config.elevenVoice || ELEVEN_DEFAULT_VOICE); speech.setModel(config.elevenModel ?? ELEVEN_MODEL); }
   else { speech.setVoice(lookVoice()); speech.setModel(config.fishModel); }
 }
@@ -514,7 +514,11 @@ async function removeServer(id) {
   panelNote(`${s.label} is ${s.custom ? 'removed' : 'disconnected'}.`);
 }
 // Some models run on only one kind of key (Kimi K2.8 Preview on a Kimi Code plan key, MiMo UltraSpeed on API Credits).
-const canRun = (p, id) => !!signedIn.get(p) && seesImages(p, id) && getAuthStorageKeys(p, id).some((k) => k === p || storedKeys.has(k));
+// OpenRouter's free models are often text-only (Nemotron 3.5 Lightning, LFM3…): they still chat — the agent drops
+// screenshots for them (supportsImages in makeAgent) instead of being left out of the menu.
+const canRun = (p, id) => !!signedIn.get(p) && !!getModelsForProvider(p).find((m) => m.id === id)
+  && (p === 'openrouter' || seesImages(p, id))
+  && getAuthStorageKeys(p, id).some((k) => k === p || storedKeys.has(k));
 const runnable = (p) => getModelsForProvider(p).filter((m) => canRun(p, m.id));
 function ensureModel() {
   if (config.provider && getModel(config.model) && canRun(config.provider, config.model)) return true;
@@ -855,6 +859,9 @@ function makeAgent(cc) {
     priorMessages: prior,
     tools,
     maxTurns: 24,
+    // Text-only models (OpenRouter's free ones): the images in the history are downgraded to a note instead of
+    // being sent to a model that can't read them.
+    supportsImages: m?.supportsImages,
     transformContext: (msgs, o) => {
       const fitted = fitContext(msgs, { budgetTokens: requestBudget(), force: o?.force });
       // Fresh live block every call, on the newest user message; older copies are dropped.
@@ -893,32 +900,42 @@ let credsBaseUrl;
 
 // One run at a time: a new request waits for (or interrupts) the current one. Folding waits until none is left.
 let queued = 0;
-function enqueue(text, { interrupt = false, image = null, note = '', byVoice = false, listenAfter = false, news = null } = {}) {
+// A request that came from the panel's Chat page: its reply is mirrored back there as it streams. One run at a
+// time, so a plain flag is enough — each request sets its own when it starts.
+let panelChat = false;
+const panelMsg = (kind, extra = {}) => { if (panelChat) send({ type: 'panel', msg: { kind, ...extra } }); };
+function enqueue(text, { interrupt = false, image = null, note = '', byVoice = false, listenAfter = false, news = null, panel = false } = {}) {
   if (interrupt && busy) interruptQuietly('new request');
   queued++;
   running = running.then(async () => {
+    panelChat = panel;
     const first = await prompt(text, image, note, byVoice, news, listenAfter);
     if (!first?.retry) return;
     const failed = { provider: config.provider, model: config.model };
     providerHealth.fail(`${failed.provider}:${failed.model}`, 'no first token in 12 seconds');
     const fb = fallbackModel(failed);
     if (!fb) {
-      say(`${PROVIDER_LABELS[failed.provider] ?? 'The AI'} didn't start answering within 12 seconds. Ask me again?`, 'concerned');
+      const why = `${PROVIDER_LABELS[failed.provider] ?? 'The AI'} didn't start answering within 12 seconds. Ask me again?`;
+      panelMsg('panel_chunk', { text: why });
+      say(why, 'concerned');
       return;
     }
     logLine('fallback', { from: failed, to: fb });
     config.provider = fb.provider; config.model = fb.model; agent = null; agentStale = true;
     try {
       const second = await prompt(text, image, note, byVoice, news, listenAfter, true);
-      if (second?.retry) say(`${PROVIDER_LABELS[fb.provider] ?? 'The fallback AI'} didn't start answering within 12 seconds either. Ask me again?`, 'concerned');
-      else providerHealth.ok(`${fb.provider}:${fb.model}`);
+      if (second?.retry) {
+        const why = `${PROVIDER_LABELS[fb.provider] ?? 'The fallback AI'} didn't start answering within 12 seconds either. Ask me again?`;
+        panelMsg('panel_chunk', { text: why });
+        say(why, 'concerned');
+      } else providerHealth.ok(`${fb.provider}:${fb.model}`);
     } finally {
       // The fallback was for this request; the page keeps the model the user picked.
       config.provider = failed.provider; config.model = failed.model;
       agent = null; agentStale = true; menu();
     }
   }).catch((e) => console.error('prompt', e))
-    .finally(() => { if (--queued === 0) maybeCompact(); });
+    .finally(() => { panelMsg('panel_end'); panelChat = false; if (--queued === 0) maybeCompact(); });
   return running;
 }
 // The welcome tour: job tickets for what it can do and a medal for their goal, spoken when replies are.
@@ -1258,6 +1275,7 @@ async function prompt(text, image = null, note = '', byVoice = false, news = nul
     const showText = (text) => {
       if (trimNext) { text = text.replace(/^\s+/, ''); if (!text) return; trimNext = false; }
       ui({ kind: 'agent', e: { type: 'text', text } });
+      panelMsg('panel_chunk', { text });
     };
     const releaseBeat = (drop) => {
       if (beatText == null) return;
@@ -1405,6 +1423,7 @@ async function prompt(text, image = null, note = '', byVoice = false, news = nul
       const msg = stalled ? stallMessage() : controller.signal.aborted ? 'Okay, stopping.' : aloud(p);
       console.error('prompt failed', err);
       ui({ kind: 'agent', e: { type: 'error', message: msg, speech: voice?.id ?? null } });
+      panelMsg('panel_chunk', { text: msg });
     }
   } finally {
     watch?.stop(); firstWatch?.stop(); firstWatch = null;
@@ -1641,9 +1660,10 @@ const studioState = () => {
 function setGeminiVoice(v) {
   if (!GEMINI_VOICES.some((x) => x.id === v) || v === geminiVoice()) return;
   config.geminiVoices = { ...config.geminiVoices, [config.look]: v }; saveConfig(); // this look's
-  if (tts().id === 'gemini' || tts().id === 'openrouter') speech.setVoice(v);
+  // OpenRouter speaks with Fish now, not Gemini's voices, so only the Gemini provider follows this pick.
+  if (tts().id === 'gemini') speech.setVoice(v);
   menu(); if (onboarding) obState();
-  if ((tts().id === 'gemini' || tts().id === 'openrouter') && VOICE_ON()) speakLine('This is how I sound.');
+  if (tts().id === 'gemini' && VOICE_ON()) speakLine('This is how I sound.');
 }
 // J.A.R.V.I.S's ElevenLabs voice: one of the curated library voices, a voice the user made (its id), or
 // nothing (back to the demo voice). The id is what /v1/text-to-speech takes.
@@ -1959,7 +1979,12 @@ function openPanel(tab) { panelTab = tab; send({ type: 'panel_show' }); if (pane
 const panelNote = (text, bad = false, p = null) => panelOpen && send({ type: 'panel', msg: { kind: 'note', text, bad, ...(p ? linked(p) : {}) } });
 function brainState() {
   const saved = migrateBrain(config.secondBrain), using = brain();
-  return { saved, using, missing: !!saved && !using, found: using ? layoutFound(brainLayout(using)) : [], home: HOME, name: BRAIN_NAME };
+  const layout = using ? brainLayout(using) : [];
+  return {
+    saved, using, missing: !!saved && !using, found: layoutFound(layout), home: HOME, name: BRAIN_NAME,
+    // The .md files in it (rules, index, source map, projects index): the panel reads one on request.
+    files: layout.filter((x) => !x.dir).map((x) => ({ key: x.key, path: x.path, role: x.role })),
+  };
 }
 function onSecondBrain(m) {
   const form = Object.fromEntries(BRAIN_KEYS.map((k) => [k, String(m.form?.[k] ?? '').slice(0, 1000)]));
@@ -2610,6 +2635,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     voiceKeyLogin({ provider, given: m.key.slice(0, 1000), note: panelNote }).catch((e) => console.error('voice key', e));
   } else if (m.type === 'panel_studio_get') { fs.readFile(STUDIO_PATH, 'utf8').then((text) => ui({ kind: 'studio', text })).catch(() => ui({ kind: 'studio', text: '' })); }
   else if (m.type === 'secondbrain') onSecondBrain(m);
+  else if (m.type === 'panel_chat' && typeof m.text === 'string' && m.text.trim()) enqueue(m.text.trim().slice(0, 4000), { panel: true });
+  else if (m.type === 'panel_brain_file' && typeof m.path === 'string') {
+    // Only a file the layout itself lists, by its exact path: nothing else in the second brain can be read from here.
+    const f = brainState().files.find((x) => x.path === m.path);
+    const back = (text, error) => send({ type: 'panel', msg: { kind: 'brain_file', path: m.path, text, ...(error ? { error } : {}) } });
+    if (!f) back('', 'That file is not in the second brain anymore.');
+    else fs.readFile(f.path, 'utf8').then((text) => back(text)).catch((e) => back('', String(e?.message ?? e)));
+  }
   else if (m.type === 'panel_studio_set' && typeof m.text === 'string') { fs.writeFile(STUDIO_PATH, m.text.slice(0, 200_000), 'utf8').catch((e) => console.error('studio save', e)); }
   else if (m.type === 'panel_studio_listen') { studioWriting = m.on === true; panel(); }
   else if (m.type === 'panel_studio_refine' && typeof m.text === 'string' && typeof m.instruction === 'string') {

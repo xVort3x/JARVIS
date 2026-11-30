@@ -16,7 +16,7 @@
   let state = null, tab = 'home', deferred = false;
   // What's open in the panel itself: a key field (provider id, 'fish' or 'gemini'), the row action waiting for its
   // Confirm, each long list's page (pg) and how many rows fit on one (per, measured), Memory's tab and its search.
-  const ui = { key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null, pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', q: '', bindShown: new Set(), sb: null };
+  const ui = { key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null, pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', q: '', bindShown: new Set(), sb: null, chat: [], chatBusy: false, file: null };
   let armTimer = 0;
   const disarm = () => { clearTimeout(armTimer); if (ui.arm) { ui.arm = null; return true; } return false; };
   // Prompt Studio: the draft is owned by the sidecar (one file on disk); this is the panel's working copy.
@@ -578,9 +578,59 @@
           link('Choose folder…', sbParent, { k: 'sbparent', aria: 'Choose the folder to make the second brain in' })),
         el('div', { className: 'keyform' }, nameField)) : null,
       group('Locations', 'Outside the root is fine while it is in your home folder.', null, SB_LOCS.map(([k, label, hint]) => sbRow(k, label, hint))),
+      // The .md files in the brain: pick one and it's read here (panel_brain_file; the sidecar only ever hands
+      // back a file the layout itself lists).
+      (() => {
+        const files = b.files ?? [];
+        const open = ui.file;
+        return group('Files', 'The notes I work from, read here.', null,
+          files.length ? el('div', { className: 'chips' }, files.map((f) => {
+            const on = open?.path === f.path;
+            return btn(f.path.split(/[\\/]/).pop(), () => { ui.file = { path: f.path, loading: true }; send({ type: 'panel_brain_file', path: f.path }); render(`sbfile:${f.path}`); },
+              { k: `sbfile:${f.path}`, kind: on ? 'primary' : 'ghost', title: f.path, aria: `Read ${f.path}` });
+          })) : el('p', { className: 'empty', textContent: 'No files yet — create the second brain above.' }),
+          open ? open.loading ? el('p', { className: 'why', textContent: 'Reading…' })
+            : open.error ? el('p', { className: 'why late', textContent: open.error })
+            : el('pre', { className: 'fileview', textContent: open.text }) : null);
+      })(),
       foot(el('span', { className: 'links' },
         btn(create ? 'Create' : 'Save', save, { k: 'sbsave', kind: 'primary', disabled: !sb.form.root || SB_LOCS.some(([k]) => sb.status?.[k]?.status === 'bad') })), null),
     ];
+  }
+  // The chat, in the panel: the same conversation as the overlay. One request at a time; the reply streams in
+  // chunk by chunk (panel_chunk from the sidecar, panel_end when the run is over).
+  function chatPage() {
+    const name = state?.name || 'J.A.R.V.I.S';
+    const rows = ui.chat.length
+      ? ui.chat.map((m, i) => el('div', { className: `chatrow ${m.who}`, 'data-ci': i },
+        el('p', { className: 'chatter', textContent: m.who === 'me' ? 'You' : name }),
+        el('p', { className: 'chattext', textContent: m.text || (m.who === 'ai' ? '…' : '') })))
+      : [el('p', { className: 'empty', textContent: 'Type below — this is the same conversation as the overlay.' })];
+    const go = () => {
+      const t = box.value.trim();
+      if (!t || ui.chatBusy) return;
+      box.value = '';
+      ui.chat.push({ who: 'me', text: t }, { who: 'ai', text: '' });
+      ui.chatBusy = true;
+      send({ type: 'panel_chat', text: t.slice(0, 4000) });
+      render();
+      stickChat();
+    };
+    const box = el('textarea', {
+      className: 'chatinput', rows: 2, placeholder: 'Ask anything…', 'aria-label': `Message ${name}`, 'data-k': 'chat-input',
+      disabled: ui.chatBusy || null,
+      on: { keydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } } },
+    });
+    return [
+      group('Chat', 'The same conversation as the overlay; replies stream in here.', null,
+        el('div', { className: 'chatlist' }, rows),
+        el('div', { className: 'chatform' }, el('span', { className: 'px field chatbox' }, box), btn(ui.chatBusy ? '…' : 'Send', go, { k: 'chatsend', kind: 'primary', disabled: ui.chatBusy }))),
+    ];
+  }
+  // Keep the newest line in view when it's already the last thing on screen (never yank someone reading back).
+  function stickChat() {
+    const b = $('pane-chat')?.closest('.body');
+    if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 80) b.scrollTop = b.scrollHeight;
   }
   function skillsPage() { return [group('Skills', 'Learned how-tos the chat follows.', null, el('p', { className: 'empty', textContent: 'Skills are saved in the sidecar; manage them from the chat.' }))]; }
   function mcpPage() { return [group('MCP', 'Connected servers and their tools.', null, el('p', { className: 'empty', textContent: 'MCP servers are managed from the chat.' }))]; }
@@ -588,10 +638,17 @@
   function modelPage() {
     const on = state.providers.filter((p) => p.on);
     const model = state.model ? `${state.model.provider}:${state.model.id}` : '';
+    const opt = (p, m) => el('option', { value: `${p.id}:${m.id}`, textContent: m.name, selected: `${p.id}:${m.id}` === model });
     const select = on.length ? el('span', { className: 'px field select' },
       el('select', { 'aria-label': 'Model', 'data-k': 'model', on: { change: (e) => act(`model:${e.target.value}`) } },
         model ? null : el('option', { value: '', textContent: 'Pick a model', disabled: true, selected: true }),
-        on.map((p) => el('optgroup', { label: p.label }, p.models.map((m) => el('option', { value: `${p.id}:${m.id}`, textContent: m.name, selected: `${p.id}:${m.id}` === model })))))) : null;
+        on.map((p) => {
+          // OpenRouter's free models live in their own group at the end: Nemotron, LFM3 and the rest, one pick.
+          const free = p.id === 'openrouter' ? p.models.filter((m) => m.id.endsWith(':free')) : [];
+          const rest = free.length ? p.models.filter((m) => !m.id.endsWith(':free')) : p.models;
+          return [el('optgroup', { label: p.label }, rest.map((m) => opt(p, m))),
+            free.length ? el('optgroup', { label: 'Free others (OpenRouter)' }, free.map((m) => opt(p, m))) : null];
+        }))) : null;
     // The accounts, then each local server (Ollama, LM Studio, the ones added) and the Add a server row.
     const servers = state.localServers ?? [];
     if (ui.addSent != null && servers.length > ui.addSent) { ui.addSent = null; ui.add = { label: '', url: '', key: '', images: false }; if (ui.key === ADD) ui.key = null; }
@@ -611,11 +668,24 @@
     return [
       group('Model', 'Which AI answers you.', null,
         select ?? el('p', { className: 'empty', textContent: 'Sign in to an account below first.' }),
-        state.model?.levels?.length ? el('div', { className: 'setting' },
-          el('span', {}, 'Effort', el('small', { textContent: 'How hard the model thinks before answering.' })),
-          el('span', { className: 'px field select' },
-            el('select', { 'aria-label': 'Effort', 'data-k': 'effort_default', on: { change: (e) => act(`effort_default:${e.target.value}`) } },
-              ['' , 'off', ...state.model.levels].map((l) => el('option', { value: l, textContent: l === '' ? 'Automatic' : l, selected: (state.efforts?.default ?? '') === l }))))) : null),
+        state.model?.levels?.length ? (() => {
+          // A slider over the levels the model offers: Automatic, off, then low → max under the finger.
+          const stops = ['', 'off', ...state.model.levels];
+          const cur = Math.max(0, stops.indexOf(state.efforts?.default ?? ''));
+          const label = (i) => (stops[i] === '' ? 'Auto' : stops[i]);
+          return el('div', { className: 'setting' },
+            el('span', {}, 'Effort', el('small', { textContent: 'How hard the model thinks before answering.' })),
+            el('span', { className: 'effort' },
+              el('input', {
+                type: 'range', min: 0, max: stops.length - 1, step: 1, value: cur, 'aria-label': 'Effort',
+                'aria-valuetext': label(cur), 'data-k': 'effort_default',
+                on: {
+                  input: (e) => { const v = label(+e.target.value); e.target.setAttribute('aria-valuetext', v); e.target.nextElementSibling.textContent = v; },
+                  change: (e) => act(`effort_default:${stops[+e.target.value]}`),
+                },
+              }),
+              el('span', { className: 'effort-val', textContent: label(cur) })));
+        })() : null),
       el('div', { className: 'group paged' }, el('div', { className: 'ghead' }, el('h2', { textContent: 'Accounts' }), el('p', { textContent: 'Sign in to use their models.' })), box),
       foot(null, nav),
     ];
@@ -685,7 +755,7 @@
     // The service that speaks, each with its own key: Fish Audio's voice is the look's and it has models to pick
     // from; Gemini has a list of voices and two models; VoiceStudio runs on this computer and needs no key.
     const tts = TTS_NAMES[state.tts] ? state.tts : 'fish', T = TTS_NAMES[tts], local = tts === 'voicestudio', hasKey = local || !!state[`${tts}Key`];
-    // Gemini (and OpenRouter, which speaks with Gemini's voices) can use the key the AI already has (the Model page).
+    // Gemini (and OpenRouter, which bills to the same Model-page key) can use the key the AI already has.
     const shared = hasKey && !!state[`${tts}Shared`];
     const textOnly = state.voice?.mode === 'text';
     return [
@@ -699,7 +769,7 @@
         picks('Voice provider', Object.entries(TTS_NAMES), tts, (x) => {
           if (x !== 'voicestudio' && !state[`${x}Key`]) { ui.key = x; note(`Add a ${TTS_NAMES[x]} key to hear me talk.`); } // its key field opens with it
           act(`tts:${x}`);
-        }, 'tts', { fish: "J.A.R.V.I.S's voice, acted out with feeling. Billed to your Fish Audio account.", gemini: "Google's voices: pick one of 30. Billed to your Google AI Studio account.", openrouter: "Google's Gemini voices through your OpenRouter account. Billed to your OpenRouter credits.", voicestudio: 'The free VoiceStudio app on this computer, in the engine and voices you set up there. Nothing leaves your computer.', elevenlabs: "J.A.R.V.I.S's ElevenLabs voice: a library voice, or your own created voice. Billed to your ElevenLabs account." }),
+        }, 'tts', { fish: "J.A.R.V.I.S's voice, acted out with feeling. Billed to your Fish Audio account.", gemini: "Google's voices: pick one of 30. Billed to your Google AI Studio account.", openrouter: "Fish Audio's Drama 3 through your OpenRouter account: a directed performance, no voice to pick. Billed to your OpenRouter credits.", voicestudio: 'The free VoiceStudio app on this computer, in the engine and voices you set up there. Nothing leaves your computer.', elevenlabs: "J.A.R.V.I.S's ElevenLabs voice: a library voice, or your own created voice. Billed to your ElevenLabs account." }),
         local ? el('div', { className: 'reveal', 'data-anim': 'studio' }, studioRows()) : null,
         tts === 'gemini' && hasKey && state.geminiVoices?.length ? el('div', { className: 'reveal', 'data-anim': 'gemini-voice' },
           el('p', { className: 'sub', textContent: `Voice for ${state.name}` }),
@@ -934,13 +1004,13 @@
   }
 
   // ---------------------------------------------------------------- render
-  const PANES = { home, memory, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, screen: screenPage, shortcuts: shortcutsPage, routines: routinesPage, studio: studioPage, general: generalPage, about: aboutPage, secondbrain: secondBrainPage, skills: skillsPage, mcp: mcpPage, subagents: subagentsPage };
+  const PANES = { home, chat: chatPage, memory, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, screen: screenPage, shortcuts: shortcutsPage, routines: routinesPage, studio: studioPage, general: generalPage, about: aboutPage, secondbrain: secondBrainPage, skills: skillsPage, mcp: mcpPage, subagents: subagentsPage };
   // focusKey: what to focus after (a data-k, or an element id); otherwise whatever had focus keeps it.
   function render(focusKey, animate = false) {
     if (!state) return;
     const active = document.activeElement;
-    // Never rebuild under someone typing a key: catch up when they leave the field.
-    if (!focusKey && !animate && active?.tagName === 'INPUT' && active.closest('.pane')) { deferred = true; return; }
+    // Never rebuild under someone typing a key or a message: catch up when they leave the field.
+    if (!focusKey && !animate && (active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') && active.closest('.pane')) { deferred = true; return; }
     deferred = false;
     const keep = focusKey ?? active?.dataset?.k ?? (active?.id?.startsWith('key-') ? active.id : null);
     hideTip();
@@ -965,7 +1035,7 @@
     }
     if (keep) (document.querySelector(`.pane [data-k="${CSS.escape(keep)}"]`) ?? document.getElementById(keep))?.focus();
   }
-  document.addEventListener('focusout', (e) => { if (deferred && e.target.tagName === 'INPUT') setTimeout(() => deferred && render(), 0); });
+  document.addEventListener('focusout', (e) => { if (deferred && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) setTimeout(() => deferred && render(), 0); });
   // The window changes size with the screen it opens on: as many rows as fit there.
   let resizeTimer = 0;
   addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state && render(), 120); });
@@ -997,6 +1067,7 @@
     $('pane-' + name).closest('.body').scrollTop = 0;
     if (name === 'studio') send({ type: 'panel_studio_get' });
     render(null, changed);
+    if (name === 'chat' && !focus) setTimeout(() => $('chat-input')?.focus(), 50); // ready to type straight away
     const t = navi(name);
     if (changed) { t.classList.remove('ping'); void t.offsetWidth; t.classList.add('ping'); }
     if (focus) t.focus();
@@ -1118,6 +1189,27 @@
     }
     else if (m.kind === 'studio') { studioCache = m.text ?? ''; const ta = $('studio-canvas'); if (ta) ta.value = studioCache; }
     else if (m.kind === 'brain') onBrain(m);
+    else if (m.kind === 'panel_chunk' && typeof m.text === 'string') {
+      // A piece of the reply: append it to the open answer (straight into the node, so a rebuild never lands
+      // mid-sentence or under a half-typed message).
+      let ai = ui.chat[ui.chat.length - 1];
+      if (!ai || ai.who !== 'ai') { ai = { who: 'ai', text: '' }; ui.chat.push(ai); }
+      ai.text += m.text;
+      if (tab === 'chat') {
+        const node = document.querySelector(`.chatrow[data-ci="${ui.chat.length - 1}"] .chattext`);
+        if (node) { node.textContent = ai.text; stickChat(); } else render();
+      }
+    }
+    else if (m.kind === 'panel_end') {
+      ui.chatBusy = false;
+      const last = ui.chat[ui.chat.length - 1];
+      if (last?.who === 'ai' && !last.text) ui.chat.pop(); // nothing was ever said
+      if (tab === 'chat') render();
+    }
+    else if (m.kind === 'brain_file') {
+      ui.file = { path: m.path, text: m.text ?? '', error: m.error ?? null, loading: false };
+      if (tab === 'secondbrain') render(`sbfile:${m.path}`);
+    }
     else if (m.kind === 'studio_append' && m.text) {
       const add = m.text.trim(), sep = studioCache && !/\s$/.test(studioCache) ? ' ' : '';
       studioCache += sep + add + ' ';

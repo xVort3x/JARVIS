@@ -4,13 +4,13 @@ import { OPENROUTER_API, OPENROUTER_DEFAULT_VOICE, OPENROUTER_MODELS, OPENROUTER
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 const bytes = new Uint8Array([1, 2, 3, 4, 5, 6]);
 
-assert.equal(OPENROUTER_DEFAULT_VOICE, 'gareth');
-assert.ok(OPENROUTER_VOICES.some((v) => v.id === 'gareth'));
-assert.equal(OPENROUTER_RATE, 24000);
+assert.equal(OPENROUTER_DEFAULT_VOICE, null);
+assert.deepEqual(OPENROUTER_VOICES, []); // Drama 3 takes a Fish reference id, never a named voice
+assert.equal(OPENROUTER_RATE, 44100);
 assert.equal(OPENROUTER_PACE, null);
 
-assert.deepEqual(speechRequest('Hi.', { voice: 'gareth' }), { model: OPENROUTER_MODEL, input: 'Hi.', voice: 'gareth', response_format: 'pcm' });
-assert.deepEqual(speechRequest('Hi.'), { model: OPENROUTER_MODEL, input: 'Hi.', voice: OPENROUTER_DEFAULT_VOICE, response_format: 'pcm' });
+assert.deepEqual(speechRequest('Hi.', { voice: 'a1b2c3d4' }), { model: OPENROUTER_MODEL, input: 'Hi.', voice: 'a1b2c3d4', response_format: 'pcm' });
+assert.deepEqual(speechRequest('Hi.'), { model: OPENROUTER_MODEL, input: 'Hi.', response_format: 'pcm' });
 
 { // One sentence, one request, its audio in, out.
   const got = { audio: [], ended: 0, errors: [] }, calls = [];
@@ -24,7 +24,7 @@ assert.deepEqual(speechRequest('Hi.'), { model: OPENROUTER_MODEL, input: 'Hi.', 
   assert.equal(calls[0].body.model, OPENROUTER_MODEL);
   assert.equal(calls[0].body.response_format, 'pcm');
   assert.equal(calls[0].body.input, 'One.');
-  assert.ok(calls[0].body.voice);
+  assert.equal('voice' in calls[0].body, false); // no reference id: Fish speaks in its own voice
   assert.equal('instructions' in calls[0].body, false);
   assert.deepEqual(got.audio, [[1, 2, 3, 4, 5, 6]]);
   assert.equal(got.ended, 1);
@@ -50,7 +50,7 @@ assert.deepEqual(speechRequest('Hi.'), { model: OPENROUTER_MODEL, input: 'Hi.', 
   assert.equal(calls.length, 0);
   assert.equal(got.ended, 1);
 }
-{ // Refused (an unknown voice is a 400 too): the reason and the status.
+{ // Refused (a bad reference id is a 400 too): the reason and the status.
   const got = { audio: [], ended: 0, errors: [] };
   const v = new OpenRouterVoice({ key: 'sk-or-test', fetchImpl: async () => ({ ok: false, status: 400, text: async () => '{"error":{"message":"No matching speaker voice found for name: Nope","code":"invalid_request"}}' }), onAudio: (a) => got.audio.push([...a]), onEnd: () => got.ended++, onError: (e) => got.errors.push(e) });
   v.say('Hi.'); await tick(20);

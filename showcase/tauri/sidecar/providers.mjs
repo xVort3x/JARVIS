@@ -4,7 +4,8 @@
 
 import { apiKeyStorageKeys, getModelsForProvider, providerStorageKeys } from '@kenkaiiii/gg-core';
 
-/** Roamies reads screenshots, so a model that can't see images is never offered, picked or kept. */
+/** Whether a model sees screenshots. OpenRouter's text-only models are still offered: the sidecar's canRun lets
+ *  them through and the agent drops the screenshots for them instead. */
 export const seesImages = (provider, id) => !!getModelsForProvider(provider).find((m) => m.id === id)?.supportsImages;
 
 /** Everywhere a provider's sign-in and keys are saved, so removing it from Roamies leaves none behind. */
