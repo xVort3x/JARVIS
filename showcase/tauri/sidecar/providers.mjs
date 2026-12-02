@@ -21,9 +21,12 @@ export const KEY_LINKS = {
   // One OpenCode Console makes the keys for both: Go is the subscription, OpenCode the pay-per-token credits.
   'opencode-go': 'https://opencode.ai/console', opencode: 'https://opencode.ai/console',
   groq: 'https://console.groq.com/keys',
+  apinex: 'https://apinex.bond/register',
 };
 // Groq isn't in gg-core's catalogue yet, so its key card is described here (console.groq.com is where keys are made).
 export const GROQ_KEY_META = { value: 'groq', label: 'Groq', methods: ['apikey'], apiKeyLabel: 'Groq', methodDetails: { apikey: { method: 'apikey', label: 'Groq API key', billing: 'Free plan at console.groq.com (30 requests/min, 1,000/day for the models in this list). No card needed.', when: '' } } };
+// APInex isn't in gg-core's catalogue yet, so its key card is described here (apinex.bond/register is where keys are made).
+export const APINEX_KEY_META = { value: 'apinex', label: 'APInex', methods: ['apikey'], apiKeyLabel: 'APInex', methodDetails: { apikey: { method: 'apikey', label: 'APInex API key', billing: 'Prepaid token billing, from $0.04 per 1M tokens, pay-as-you-go, no subscription', when: '' } } };
 const SIGN_IN_NAMES = { anthropic: ['Claude', 'Anthropic'], openai: ['ChatGPT', 'OpenAI'] };
 // Short enough for a one-line card; gg-core's labels ("Token Plan") don't say whose.
 const KEY_NAMES = { 'kimi-code': 'Kimi Code', moonshot: 'Moonshot', xiaomi: 'MiMo Plan', 'xiaomi-credits': 'MiMo Credits', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode' };
