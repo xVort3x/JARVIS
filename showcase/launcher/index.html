@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S — launcher</title>
+<link rel="stylesheet" href="../onboarding/onboarding.css">
+<link rel="stylesheet" href="../theme/crimson.css">
+<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+<div class="l-frame" id="frame">
+  <!-- top rail: identity left, state right -->
+  <header class="l-top">
+    <div class="l-id">
+      <span class="core" id="core" aria-hidden="true"></span>
+      <div>
+        <h1 class="l-name">J.A.R.V.I.S</h1>
+        <p class="l-sub"><span class="led on" id="led" aria-hidden="true"></span><span id="state">Ready</span> · <span id="clock">--:--</span></p>
+      </div>
+    </div>
+    <nav class="l-nav" aria-label="Launcher links">
+      <a class="l-link" href="../panel/index.html" data-act="panel">Panel</a>
+      <a class="l-link" href="../onboarding/index.html" data-act="setup">Setup</a>
+    </nav>
+  </header>
+
+  <!-- the core: alive, audio-reactive, in the middle of everything -->
+  <section class="l-stage" aria-label="Assistant core">
+    <div class="hud" aria-hidden="true">
+      <span class="hud-ring r1"></span>
+      <span class="hud-ring r2"></span>
+      <span class="hud-ring r3"></span>
+      <span class="hud-arc a1"></span>
+      <span class="hud-arc a2"></span>
+    </div>
+    <div class="hud-core" id="hudCore" aria-hidden="true">
+      <span class="hud-glow"></span>
+      <span class="hud-heart"></span>
+    </div>
+    <p class="l-hello" id="hello">Good evening, sir.</p>
+  </section>
+
+  <!-- command bar: opensky grammar + freefall instant layer, handled locally before any model -->
+  <form class="l-bar" id="bar" role="search" autocomplete="off">
+    <span class="core sm" aria-hidden="true"></span>
+    <input id="cmd" type="text" spellcheck="false" aria-label="Command"
+           placeholder="label the send button · arrow to Privacy · scroll down · redact the email">
+    <kbd>Ctrl K</kbd>
+    <button class="l-send" type="submit" aria-label="Run command">Run</button>
+  </form>
+
+  <!-- tools: arm the on-screen ink layer with one click -->
+  <div class="l-tools" id="tools" role="toolbar" aria-label="Draw tools">
+    <button class="tool px" type="button" data-tool="pen">Pen</button>
+    <button class="tool px" type="button" data-tool="arrow">Arrow</button>
+    <button class="tool px" type="button" data-tool="box">Box</button>
+    <button class="tool px" type="button" data-tool="ellipse">Circle</button>
+    <button class="tool px" type="button" data-tool="highlight">Highlight</button>
+    <button class="tool px" type="button" data-tool="underline">Underline</button>
+    <button class="tool px" type="button" data-tool="redact">Redact</button>
+    <span class="l-tools-sep" aria-hidden="true"></span>
+    <button class="tool px" type="button" id="undo">Undo</button>
+    <button class="tool px" type="button" id="clear">Clear</button>
+    <button class="tool px mic" type="button" id="mic" aria-pressed="false">Mic</button>
+  </div>
+
+  <!-- what just happened, newest first -->
+  <section class="l-feed" aria-live="polite" aria-label="Activity">
+    <h2 class="l-h">Activity</h2>
+    <ol class="feed" id="feed"></ol>
+    <p class="l-empty" id="empty">Nothing yet. Type a command or pick a tool.</p>
+  </section>
+
+  <footer class="l-foot">
+    <span>Esc clears marks</span>
+    <span>·</span>
+    <span>Enter runs</span>
+    <span>·</span>
+    <span>J.A.R.V.I.S 0.8 crimson</span>
+  </footer>
+</div>
+<script src="../roamies/core.js"></script>
+<script src="../roamies/annotate.js"></script>
+<script src="../roamies/commands.js"></script>
+<script src="../roamies/ambient.js"></script>
+<script src="launcher.js"></script>
+</body>
+</html>

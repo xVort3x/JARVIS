@@ -9,10 +9,10 @@
 
   // ---------------------------------------------------------------- look
   const P = 4, MONO = '"Inter", ui-sans-serif, system-ui, sans-serif', DOTO = '"Doto", "Inter", ui-sans-serif, sans-serif';
-  const ACC = '#d9b872', HOT = '#f3dcae', MID = '#8a6a35', DEEP = '#332a18', EDGE = 'rgba(16,12,6,0.68)';
+  const ACC = '#ff1744', HOT = '#ffd0d6', MID = '#8e0d27', DEEP = '#3a0d16', EDGE = 'rgba(12,4,6,0.68)';
   const GLASS = 'rgba(15,14,11,0.94)', TEXT = '#f1ede3', DIM = '#908c83', INKDARK = '#171106';
-  const TONES = { accent: ACC, amber: ACC, coral: '#e06b5f', lilac: '#c0a9e6', sky: '#9fc3e0', lime: '#c2d98a', red: '#ef7b73', white: '#f1ede3' };
-  const LED = ['#0b0a08', '#332a18', '#7a5f2c', '#b9924c', '#f2ddab'];
+  const TONES = { accent: ACC, amber: ACC, coral: '#ff5a6e', lilac: '#d6a8c4', sky: '#e8b7c0', lime: '#d9c08a', red: '#ff2d55', white: '#f5f1f2' };
+  const LED = ['#0b0507', '#3a0d16', '#8e0d27', '#dc143c', '#ffb3bd'];
   const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const tone = (t) => TONES[t] || ACC;
   const now = () => performance.now() / 1000;

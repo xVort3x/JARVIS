@@ -14,6 +14,16 @@ J.A.R.V.I.S is a desktop assistant: hold the talk keys and speak, or type, and i
 beside what you are doing. It remembers what you said you would do, reminds you when it is due, and can point
 at, explain or operate what is on screen when you allow it.
 
+## Crimson edition (0.8.0)
+
+**A full window, not just a tray icon.** Launching J.A.R.V.I.S opens a resizable dark app window (1200 × 800, taskbar button on Windows and Linux): a HUD core that breathes with your voice, a command bar, a tool row and a live activity feed. Closing the window hides it to the tray; the tray icon, the Start-menu shortcut or a plain relaunch brings it back. `roamies --panel` still opens the floating panel, `roamies --summon` shows the desktop overlay, and `roamies --list` / `--ask` / `--talk` are unchanged.
+
+**Black-and-crimson interface.** Background `#080808`, surfaces `#1A1A1A`, primary `#DC143C`, highlight `#FF1744`, text `#F5F5F5`, muted `#9CA3AF`; Inter typography, thin crimson borders, soft red glows, dark glass panels and a glowing circular core with subtle pulsing and audio reactivity. The palette and motion tokens live in one layer, [`showcase/theme/crimson.css`](showcase/theme/crimson.css), shared by the launcher, panel, onboarding and desktop overlay. Every transition honours `prefers-reduced-motion`.
+
+**Mark up anything on screen.** A transparent ink layer (`Roamie.annotate`) draws over every page: freehand pen, arrow, box, ellipse, highlight, underline, redactions and text labels. Click-through at rest so the app stays usable; one mark per armed tool, 7 s paper lifetime (redactions stay 12 s), Esc clears. Inspired by [freefall](https://github.com/walidboulanouar/freefall).
+
+**Command grammar that runs locally.** Say or type `label the Run button`, `arrow to Privacy`, `circle the core`, `box the activity feed`, `highlight the command bar`, `redact the email`, `scroll down`, `press …`, `click …`, `open …`, `type …`, `screenshot`, `undo`, `clear` — handled on the page in a few milliseconds before any model is called (`Roamie.commands`, with a 15 s follow-up window for "a little more" / "again" / "undo"). Unmatched commands fall through to the model. Command grammar and overlay ideas are ported from [opensky](https://github.com/saadkamal/opensky) and [freefall](https://github.com/walidboulanouar/freefall). Details: [`docs/CRIMSON.md`](docs/CRIMSON.md).
+
 ## Why J.A.R.V.I.S
 
 - **Talk, don't type.** Hold ⌃⌥ (Ctrl+Alt on Windows and Linux), say it, let go. On macOS and Windows, circle something with the cursor while you talk and it sees what you mean.
@@ -50,11 +60,11 @@ quizzes you answer with a click.
 
 ## Also included
 
-- **The J.A.R.V.I.S panel:** click the menu bar or tray icon (on Linux, **Open Panel** in its menu) for what it's doing, what it remembers, and every setting.
+- **The J.A.R.V.I.S panel:** the tray or menu-bar icon toggles the full app window; **Open Panel** in the tray menu (or the Panel link in the launcher) opens the floating panel for what it's doing, what it remembers, and every setting.
 - **Safe by default:** file edits, commands and app control stay off until you turn them on, and risky steps always ask.
 - **Shows its work:** every tool plays its own animation, so you can see what it's doing.
 - **Where keys live:** your Fish Audio, Gemini or OpenRouter voice key stays in the macOS Keychain (encrypted with Windows DPAPI on Windows, in your desktop's keyring on Linux). AI sign-ins are stored in `~/.gg/auth.json`, shared with GG Coder.
-- **Out of the way:** no Dock or taskbar button, a shortcut shows or hides it (see the table), Esc stops a reply.
+- **Out of the way when you want it:** the full window opens on launch and closes to the tray; on macOS there is no Dock icon (menu-bar only), and a shortcut shows or hides the overlay. Esc stops a reply.
 - **Quick setup:** permissions, sign-in and a short chat so it gets to know you.
 
 |                        | macOS                      | Windows                     | Linux (beta)                       |

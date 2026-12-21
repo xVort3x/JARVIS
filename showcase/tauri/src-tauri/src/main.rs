@@ -37,6 +37,10 @@ static SIDEKICK_OVERLAY: Mutex<Option<String>> = Mutex::new(None);
 static ONBOARDING: AtomicBool = AtomicBool::new(false);
 const ONBOARDING_LABEL: &str = "onboarding";
 const PANEL_LABEL: &str = "panel";
+/// The full application window: opens on launch, lives in the taskbar, holds the launcher page.
+const MAIN_LABEL: &str = "main";
+const MAIN_W: f64 = 1200.0;
+const MAIN_H: f64 = 800.0;
 /// When the panel last hid because it lost focus: a click on the icon that caused it mustn't reopen it.
 static PANEL_BLURRED: Mutex<Option<Instant>> = Mutex::new(None);
 /// Counts opens, so a close that's still playing its animation can tell it was opened again and stay up.
@@ -679,6 +683,58 @@ fn tray_image() -> tauri::image::Image<'static> {
         }
     }
     tauri::image::Image::new_owned(rgba, n as u32, n as u32)
+}
+
+// ---------- main window ----------
+
+/// The full app window (launcher page): opens on launch instead of living only in the tray. Closing it hides
+/// it to the tray; the tray icon, a plain relaunch, or the shortcut brings it back.
+fn show_main(app: &AppHandle, toggle: bool) {
+    if let Some(w) = app.get_webview_window(MAIN_LABEL) {
+        if w.is_visible().unwrap_or(false) && toggle {
+            let _ = w.hide();
+            return;
+        }
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        activate_window(app, MAIN_LABEL);
+        return;
+    }
+    let b = WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App("launcher/index.html".into()))
+        .title("J.A.R.V.I.S")
+        .inner_size(MAIN_W, MAIN_H)
+        .min_inner_size(900.0, 620.0)
+        .resizable(true)
+        .center()
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(8, 8, 8, 255))
+        .visible(true);
+    match b.build() {
+        Ok(w) => {
+            let w2 = w.clone();
+            w.on_window_event(move |e| {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                    api.prevent_close();
+                    let _ = w2.hide();
+                }
+            });
+            let _ = w.show();
+            let _ = w.set_focus();
+            activate_window(app, MAIN_LABEL);
+        }
+        Err(e) => eprintln!("main window failed to open: {e}"),
+    }
+}
+
+#[tauri::command]
+fn open_panel(app: AppHandle) {
+    show_panel(&app, None, false);
+}
+
+#[tauri::command]
+fn open_setup(app: AppHandle) {
+    open_onboarding(&app, None);
 }
 
 // ---------- panel ----------
@@ -1641,21 +1697,16 @@ fn cli_action(args: &[String]) -> Option<&'static str> {
     args.iter().skip(1).find_map(|a| ACTIONS.into_iter().find(|f| a.strip_prefix("--") == Some(*f)))
 }
 
-/// A second launch quit and handed its arguments over (the single-instance plugin). A plain one summons the
-/// Roamie and, on Windows and Linux, opens the panel: Windows 11 hides a new tray icon behind the ^ arrow and many
-/// Linux desktops show none, so opening Roamies again from the Start menu or the app list is the way in.
+/// A second launch quit and handed its arguments over (the single-instance plugin). A plain one brings up the
+/// full app window (Windows 11 hides a new tray icon behind the ^ arrow and many Linux desktops show none, so
+/// opening Roamies again from the Start menu or the app list is the way in).
 fn second_launch(app: &AppHandle, args: &[String]) {
     match cli_action(args) {
         Some("summon") => to_overlays(app, &json!({ "kind": "summon" })),
         Some("panel") => show_panel(app, None, false),
         // The sidecar's to do: it knows whether voice is on and ready, and owns the ask bubble and the list.
         Some(action) => to_sidecar(app, &json!({ "type": "cli", "action": action })),
-        None if cfg!(target_os = "linux") => show_panel(app, None, false),
-        None if cfg!(windows) => {
-            to_overlays(app, &json!({ "kind": "summon" }));
-            show_panel(app, None, false);
-        }
-        None => to_overlays(app, &json!({ "kind": "summon" })),
+        None => show_main(app, false),
     }
 }
 
@@ -1674,7 +1725,7 @@ fn main() {
         .manage(TalkChord(Mutex::new(vec!["control".into(), "option".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, open_panel, open_setup, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),
@@ -1697,8 +1748,8 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, e| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = e {
-                        show_panel(tray.app_handle(), Some(rect), true);
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        show_main(tray.app_handle(), true);
                     }
                 });
             #[cfg(target_os = "macos")]
@@ -1719,6 +1770,7 @@ fn main() {
                 eprintln!("could not register the area shortcut: {e}");
             }
             build_overlays(app.handle())?;
+            show_main(app.handle(), false);
             pump_cursor(app.handle().clone());
             watch_screens(app.handle().clone());
             #[cfg(target_os = "macos")]

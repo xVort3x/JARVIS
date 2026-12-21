@@ -559,7 +559,7 @@
   }
   function secondBrainPage() {
     if (!ui.sb || ui.sb.savedKey !== JSON.stringify(state.secondBrain?.saved ?? null)) sbInit();
-    const sb = ui.sb, b = state.secondBrain ?? {}, create = sb.mode === 'create';
+    const sb = ui.sb, b = state.secondBrain ?? {}, create = sb.mode === 'create', using = b.using?.root || '';
     const nameField = el('span', { className: 'px field' }, el('input', {
       id: 'sb-name', value: sb.name, placeholder: 'Second brain', 'aria-label': 'Name of the new second brain folder', type: 'text', autocomplete: 'off', spellcheck: false, maxLength: 80,
       on: { input: (e) => { sb.name = e.target.value.replace(/[\\/:]/g, ''); sbDefaults(); clearTimeout(sbTimer); sbTimer = setTimeout(() => sbCheck(), 250); } } }));
@@ -1229,7 +1229,7 @@
     document.title = 'J.A.R.V.I.S panel (preview with sample data)';
     const at = Date.now(), q = new URLSearchParams(location.search);
     const s = {
-      version: '0.7.0', os: /Win/.test(navigator.platform) ? 'win' : 'mac',
+      version: '0.8.0', os: /Win/.test(navigator.platform) ? 'win' : 'mac',
       status: { state: 'ready', text: 'Ready' }, busy: false, canNew: true,
       model: { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', providerLabel: 'Anthropic' },
       providers: [

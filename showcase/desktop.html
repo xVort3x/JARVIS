@@ -16,13 +16,13 @@
   canvas:active { cursor: grabbing; }
   /* Always-Aware: the small dot, always on while it's on. */
   #aware { position: fixed; top: 10px; right: 12px; z-index: 40; display: flex; align-items: center; gap: 7px;
-    padding: 4px 11px; background: rgba(8, 11, 16, 0.74); border: 1px solid rgba(56, 184, 255, 0.4); border-radius: 999px;
-    font: 600 11px "Inter", system-ui, sans-serif; color: #9bdcff; letter-spacing: 0.03em; pointer-events: none;
+    padding: 4px 11px; background: rgba(10, 8, 9, 0.78); border: 1px solid rgba(220, 20, 60, 0.45); border-radius: 999px;
+    font: 600 11px "Inter", system-ui, sans-serif; color: #ff9aa8; letter-spacing: 0.03em; pointer-events: none;
     opacity: 0; transition: opacity .18s ease; }
   #aware.on { opacity: 1; }
-  #aware .dot { width: 7px; height: 7px; border-radius: 50%; background: #38b8ff; box-shadow: 0 0 7px rgba(56, 184, 255, 0.85); }
-  #aware[data-state="private"] { color: #8b93a3; border-color: #313a4a; }
-  #aware[data-state="private"] .dot { background: #5a6474; box-shadow: none; }
+  #aware .dot { width: 7px; height: 7px; border-radius: 50%; background: #dc143c; box-shadow: 0 0 7px rgba(255, 23, 68, 0.9); }
+  #aware[data-state="private"] { color: #9CA3AF; border-color: #323232; }
+  #aware[data-state="private"] .dot { background: #4a4a4a; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -50,6 +50,10 @@
 <script src="roamies/pen.js"></script>
 <script>document.fonts.load('800 16px "Doto"');</script>
 <script src="roamies/ask-bar.js"></script>
+<script src="roamies/annotate.js"></script>
+<script src="roamies/commands.js"></script>
+<script src="roamies/ambient.js"></script>
+<script>Roamie.ambient.start();</script>
 <script src="roamies/host.js"></script>
 </body>
 </html>
