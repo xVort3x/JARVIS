@@ -1,128 +1,247 @@
-/* J.A.R.V.I.S — crimson HUD theme layer (overrides the stock blue palette).
-   Loads LAST on every surface (panel, onboarding, launcher): same-specificity rules here win, so the
-   blue literals baked into onboarding.css / panel.css / raycast.css are re-pointed in one place.
-   Spec: bg #080808, surface #1A1A1A, primary #DC143C, highlight #FF1744, text #F5F5F5, muted #9CA3AF.
-   Language: 90% dark minimalism, 10% futuristic HUD — subtle red glow, dark glass, 1px hairlines l/s,
-   soft shadows, rounded corners. Motion extends the panel's CRT + LED-dither idiom; it never replaces it. */
+/* J.A.R.V.I.S — CRIMSON // SIGNAL-9 theme layer.
+   Loads LAST on panel and onboarding (and first on launcher/ultron): one token sheet, every surface
+   reads from it, the blue literals baked into onboarding.css / panel.css / raycast.css are re-pointed
+   here in one place.
+
+   Palette (black/red only — no blue, no neutral greys outside the red-shifted ramp):
+     bg #050203 · text #f2e9e9 · cards #0d0607 · borders #2a1114 · muted #a08a8c
+     signal #ff2b2b · crimson #c3161d · ember #5a0a0e
+     accents #ff4d4d #ff8a8a #d9666b #ff5c7a · amber #f0a04b (warnings) · green #3ecf8e (money/success only)
+   Type: Chakra Petch 500/600/700 (bundled locally, OFL) for h1, h2 and the sidebar app name; Inter body.
+
+   Language: 90% cold minimalism (Apple / Raycast / Linear), 10% rogue-machine HUD. Red is a signal,
+   never a wash: hairlines, a lit edge, one focus ring, a quiet radial glow. Motion is composite-only
+   (opacity + transform); reduced motion gets the same picture, still. */
+
+/* ---------- 0. fonts (local only, no CDN) ---------- */
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("../onboarding/fonts/ChakraPetch-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("../onboarding/fonts/ChakraPetch-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("../onboarding/fonts/ChakraPetch-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Martian Mono";
+  src: url("../onboarding/fonts/martian-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  font-style: normal;
+}
 
 /* ---------- 1. tokens ---------- */
 :root {
   /* palette */
-  --bg: #080808;
-  --panel: #1a1a1a;
-  --panel-2: #202020;
-  --ink: #f5f5f5;
-  --ink-2: #c8c9ce;            /* secondary text, one step above muted on purpose */
-  --ink-3: #9ca3af;
-  --accent: #dc143c;
-  --accent-hi: #ff1744;
-  --accent-lo: #8e0d27;
-  --accent-ink: #ffffff;
-  --fill-hi: #2a1014;          /* lit glass: crimson-tinted dark */
-  --line: #242424;
-  --line-hi: #323232;
-  --line-hot: #5c1622;
-  --danger: #ff1744;
+  --bg: #050203;
+  --panel: #0d0607;            /* card */
+  --panel-2: #140809;          /* raised card / tooltip */
+  --ink: #f2e9e9;              /* primary text */
+  --ink-2: #cdbcbe;            /* secondary text */
+  --ink-3: #a08a8c;            /* muted */
+  --signal: #ff2b2b;           /* signal (alias used by the HUD pieces) */
+  --crimson: #c3161d;
+  --accent: #ff2b2b;           /* signal */
+  --accent-hi: #ff4d4d;        /* bright signal (focus, hot edge) */
+  --accent-mid: #ff5c7a;
+  --accent-soft: #ff8a8a;
+  --accent-lo: #c3161d;        /* crimson */
+  --accent-ink: #fff5f5;
+  --ember: #5a0a0e;
+  --fill-hi: rgba(195, 22, 29, 0.18);   /* soft red active fill */
+  --fill-hover: rgba(255, 43, 43, 0.055); /* fainter red hover */
+  --line: #2a1114;             /* border */
+  --line-hi: #3c181d;
+  --line-hot: #6a1218;
+  --danger: #ff5c7a;
+  --warn: #f0a04b;             /* amber — warnings only */
+  --ok: #3ecf8e;               /* green — money / success only */
+  --money: #3ecf8e;
 
-  /* glow + shadow */
-  --glow: 0 0 10px rgba(220, 20, 60, 0.55), 0 0 28px rgba(220, 20, 60, 0.22);
-  --glow-hi: 0 0 12px rgba(255, 23, 68, 0.85), 0 0 34px rgba(220, 20, 60, 0.35);
-  --shadow: 0 18px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --glass: linear-gradient(180deg, rgba(26, 26, 26, 0.92), rgba(12, 12, 12, 0.96));
+  /* data viz */
+  --chart-1: #ff3b3b;
+  --chart-2: #c81e25;
+  --chart-3: #f2a0a2;
+  --chart-axis: #9a7f82;
+  --chart-grid: #2a1215;
+  --chart-tooltip: #140809;
+
+  /* glow + shadow: red-tinted glass, never a neon wash */
+  --glow: 0 0 0 1px rgba(255, 43, 43, 0.22), 0 0 22px rgba(195, 22, 29, 0.22);
+  --glow-hi: 0 0 0 1px rgba(255, 77, 77, 0.45), 0 0 28px rgba(255, 43, 43, 0.32);
+  --shadow: 0 22px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 233, 233, 0.035);
+  --glass: linear-gradient(180deg, rgba(13, 6, 7, 0.92), rgba(5, 2, 3, 0.96));
 
   /* type */
-  --display: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --mono: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --display: "Chakra Petch", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --mono: "Martian Mono", "Inter", ui-monospace, "Cascadia Mono", monospace;
 
-  /* motion — one easing family, the panel's own cubic-bezier */
+  /* motion — one easing family */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --t-fast: 140ms;
   --t-mid: 220ms;
   --t-slow: 320ms;
 
-  /* audio-reactive level: ambient.js writes 0..1 here (mic RMS or a 0.35 idle breath) */
+  /* audio-reactive level: ambient.js / ultron.js write 0..1 here */
   --level: 0;
   --radius: 12px;
   color-scheme: dark;
+  accent-color: var(--signal, #ff2b2b);
 }
 
-/* ---------- 2. blue literal overrides ---------- */
+/* ---------- 2. base: background glow, text, selection, scrollbars, focus ---------- */
+html { color-scheme: dark; }
 
-/* onboarding.css body glow → crimson vignette */
 body {
+  color: var(--ink);
+  font-family: var(--body);
   background:
-    radial-gradient(720px 520px at 16% 12%, rgba(220, 20, 60, 0.10), transparent 70%),
-    radial-gradient(600px 440px at 88% 82%, rgba(255, 23, 68, 0.07), transparent 72%),
+    radial-gradient(760px 540px at 14% 8%, rgba(255, 43, 43, 0.07), transparent 68%),
+    radial-gradient(620px 460px at 88% 92%, rgba(195, 22, 29, 0.06), transparent 70%),
     var(--bg);
+  background-attachment: fixed;
 }
+
+/* Selection reads as a lit signal, not a highlight. */
+::selection { background: rgba(255, 43, 43, 0.36); color: #fff7f7; }
+::-moz-selection { background: rgba(255, 43, 43, 0.36); color: #fff7f7; }
+
+/* Dark-red scrollbars, everywhere (WebKit + Firefox). */
+* { scrollbar-width: thin; scrollbar-color: #3a1519 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #3a1519;
+  border: 2px solid var(--bg);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: #5a1c22; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* One visible red focus ring for keyboard users on every surface. */
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
+select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--signal, #ff2b2b);
+  outline-offset: 2px;
+}
+
+/* Display face: h1, h2 and the sidebar app name only. Body stays Inter. */
+h1, h2, .l-name, .u-brand-name, .u-display {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+h1 { letter-spacing: 0.04em; }
+.l-name, .u-brand-name { font-weight: 700; letter-spacing: 0.2em; }
+
+/* Uppercase micro-labels (kept from the HUD layer; sentence case stays where it was). */
+.l-h, .side-label, .ver, .by, .ghead h2, .navi span, .l-item span,
+.l-send, .tool, .btn, .link, .chord .cap, .tab, .switch { text-transform: uppercase; }
+.navi span, .l-item span { letter-spacing: 0.04em; font-weight: 600; }
+.l-h, .side-label, .ver, .by { letter-spacing: 0.16em; }
+.saying, .feed li .say, .l-empty, .lead, .error, .l-sub #state { text-transform: none; }
+
+/* ---------- 3. component re-points (blue literals in onboarding/panel/raycast) ---------- */
 
 /* led */
-.led.on { box-shadow: 0 0 8px rgba(220, 20, 60, 0.9), 0 0 18px rgba(220, 20, 60, 0.35); }
-.led.busy { background: var(--accent); box-shadow: 0 0 10px rgba(255, 23, 68, 0.8); }
+.led.on { box-shadow: 0 0 8px rgba(255, 43, 43, 0.9), 0 0 18px rgba(195, 22, 29, 0.35); }
+.led.busy { background: var(--accent); box-shadow: 0 0 10px rgba(255, 77, 77, 0.8); }
 
-/* onboarding pad + progress */
-.pad { border-color: rgba(220, 20, 60, 0.26); }
-.progress li { background: #242424; }
-.progress li.done { background: rgba(220, 20, 60, 0.42); }
-.progress li[aria-current="step"] { box-shadow: 0 0 10px rgba(220, 20, 60, 0.55); }
-.glyph { filter: drop-shadow(0 0 4px rgba(255, 23, 68, 0.7)); }
-.dl i.on { box-shadow: 0 0 6px rgba(220, 20, 60, 0.6); }
-.switch[aria-checked="true"] { --fill: rgba(220, 20, 60, 0.30); }
-.switch[aria-checked="true"]::after { background: var(--accent-hi); box-shadow: 0 0 8px rgba(255, 23, 68, 0.8); }
-.pen-demo .ink { filter: drop-shadow(0 0 4px rgba(255, 23, 68, 0.75)); }
-@keyframes pen-snap { 50% { filter: drop-shadow(0 0 12px rgba(255, 23, 68, 0.95)); } }
-.pen-keys.down .cap { --fill: rgba(220, 20, 60, 0.18); filter: drop-shadow(0 0 5px rgba(255, 23, 68, 0.55)); }
+/* onboarding pad + progress + controls */
+.pad { border-color: rgba(255, 43, 43, 0.24); }
+.progress li { background: var(--line); }
+.progress li.done { background: rgba(195, 22, 29, 0.55); }
+.progress li[aria-current="step"] { box-shadow: 0 0 10px rgba(255, 43, 43, 0.55); }
+.glyph { filter: drop-shadow(0 0 4px rgba(255, 43, 43, 0.65)); }
+.dl i.on { box-shadow: 0 0 6px rgba(255, 43, 43, 0.6); }
+.switch { --fill: var(--line); --bc: var(--line-hi); }
+.switch::after { background: #fff5f5; transition: transform 150ms var(--ease), background-color 150ms var(--ease); }
+.switch[aria-checked="true"] { --fill: var(--accent-lo); --bc: var(--signal); }
+.switch[aria-checked="true"]::after { background: #fff5f5; box-shadow: 0 0 8px rgba(255, 43, 43, 0.45); }
+.pen-demo .ink { filter: drop-shadow(0 0 4px rgba(255, 43, 43, 0.7)); }
+@keyframes pen-snap { 50% { filter: drop-shadow(0 0 12px rgba(255, 43, 43, 0.9)); } }
+.pen-keys.down .cap { --fill: rgba(195, 22, 29, 0.2); filter: drop-shadow(0 0 5px rgba(255, 43, 43, 0.5)); }
 
-/* panel.css / raycast.css frame → dark glass with a thin crimson edge */
+/* panel frame: red-tinted dark glass, thin crimson edge, faint glow */
 .frame {
   background:
-    radial-gradient(760px 480px at 50% -10%, rgba(220, 20, 60, 0.12), transparent 68%),
-    radial-gradient(520px 380px at 12% 112%, rgba(220, 20, 60, 0.06), transparent 70%),
+    radial-gradient(760px 460px at 50% -12%, rgba(255, 43, 43, 0.10), transparent 66%),
+    radial-gradient(480px 360px at 10% 112%, rgba(195, 22, 29, 0.07), transparent 70%),
     var(--glass);
-  background-color: #0c0c0c;
+  background-color: var(--panel);
   border: 1px solid var(--line-hi);
   border-radius: 14px;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(220, 20, 60, 0.08), 0 0 42px rgba(220, 20, 60, 0.07);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(255, 43, 43, 0.06), 0 0 44px rgba(195, 22, 29, 0.10);
 }
 .frame:focus-within { border-color: var(--line-hot); }
+.frame.opening { box-shadow: var(--shadow), 0 0 44px rgba(255, 43, 43, 0.28); }
+.frame.shutting { box-shadow: var(--shadow), 0 0 28px rgba(195, 22, 29, 0.24); }
 
 .avatar {
-  background: radial-gradient(closest-side, rgba(220, 20, 60, 0.16), transparent) 50% 92% / 70% 22% no-repeat;
+  background: radial-gradient(closest-side, rgba(255, 43, 43, 0.15), transparent) 50% 92% / 70% 22% no-repeat;
 }
-.navi:hover { --fill: rgba(220, 20, 60, 0.06); }
-.navi .dot { background: var(--accent-hi); box-shadow: 0 0 6px rgba(255, 23, 68, 0.85); }
-.tip { --fill: #1c1c1c; }
+.navi:hover { --fill: var(--fill-hover); }
+.navi .dot { background: var(--signal); box-shadow: 0 0 6px rgba(255, 77, 77, 0.85); }
+.tip { --fill: var(--panel-2); border-color: var(--line-hi); color: var(--ink-2); }
 
-/* raycast.css overrides — neutral → crimson glass */
-.jump { background: #161616; border-color: var(--line-hi); }
-.jump:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(220, 20, 60, 0.16); }
-.jump kbd { border-color: var(--line-hi); background: #1d1d1d; }
-.navi:hover { --fill: rgba(220, 20, 60, 0.06); }
-.navi[aria-current="page"] { --fill: #261014; --bc: rgba(220, 20, 60, 0.35); color: var(--ink); }
-.navi[aria-current="page"] .dot { display: block; }
-.chord[aria-checked="true"] .cap { --fill: #241014; }
-.tab[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent-hi); }
-.studio-canvas { background: #131313; }
-.studio-canvas:focus-visible { box-shadow: 0 0 0 3px rgba(220, 20, 60, 0.16); }
+/* Sidebar active state: soft red fill + a 2px red left bar. Inactive hovers stay barely-there red. */
+.navi[aria-current="page"] {
+  --fill: var(--fill-hi);
+  --bc: rgba(255, 43, 43, 0.28);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--signal), 0 0 18px rgba(195, 22, 29, 0.14);
+}
+.navi[aria-current="page"] svg { color: var(--signal); }
+.navi[aria-current="page"] .dot { display: block; background: var(--signal); }
 
-/* ---------- 3. HUD accents (10%) ---------- */
+/* raycast.css overrides — neutral -> crimson glass */
+.jump { background: var(--panel); border-color: var(--line); }
+.jump:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px rgba(255, 43, 43, 0.16); }
+.jump kbd { border-color: var(--line); background: var(--panel-2); color: var(--ink-3); }
+.chord[aria-checked="true"] .cap { --fill: rgba(195, 22, 29, 0.2); }
+.tab[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--signal); }
+.studio-canvas { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.studio-canvas:focus-visible { border-color: var(--signal); box-shadow: 0 0 0 3px rgba(255, 43, 43, 0.16); }
 
-/* The lit core: a small crimson orb with a breathing halo. --level (0..1) drives the flare, so a live
-   mic or voice makes the core answer in time with the audio instead of a fixed loop. */
+/* Cards / tooltips / small floating surfaces pick up the red-tinted glass. */
+.card, .l-card, .tip, .jump, .chatrow.ai .bubble {
+  background-color: var(--panel);
+  border-color: var(--line);
+}
+.warn, [data-tone="warn"] { color: var(--warn); }
+.money, [data-tone="money"], [data-tone="ok"] { color: var(--ok); }
+
+/* ---------- 4. HUD accents (10%) ---------- */
+
+/* The lit core: a small crimson orb with a breathing halo. --level (0..1) drives the flare. */
 .core {
   position: relative; flex: none; width: 14px; height: 14px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #ffd9df 0%, #ff1744 34%, #dc143c 62%, #6d0c20 100%);
+  background: radial-gradient(circle at 38% 34%, #fff0f0 0%, #ff4d4d 32%, #c3161d 64%, #4a070b 100%);
   box-shadow:
-    0 0 calc(10px + 18px * var(--level)) rgba(255, 23, 68, 0.85),
-    0 0 calc(22px + 44px * var(--level)) rgba(220, 20, 60, 0.45),
-    inset 0 0 4px rgba(255, 255, 255, 0.45);
+    0 0 calc(10px + 18px * var(--level)) rgba(255, 43, 43, 0.85),
+    0 0 calc(22px + 44px * var(--level)) rgba(195, 22, 29, 0.45),
+    inset 0 0 4px rgba(255, 255, 255, 0.4);
   transform: scale(calc(1 + 0.10 * var(--level)));
   transition: box-shadow 90ms linear, transform 90ms linear;
 }
 .core::after {
   content: ""; position: absolute; inset: -7px; border-radius: 50%;
-  border: 1px solid rgba(255, 23, 68, 0.45);
+  border: 1px solid rgba(255, 43, 43, 0.45);
   animation: core-ring 2.6s var(--ease) infinite;
   pointer-events: none;
 }
@@ -135,17 +254,13 @@ body {
 /* Hairline HUD rule used above section heads. */
 .hud-rule {
   height: 1px; border: 0; margin: 0;
-  background: linear-gradient(90deg, transparent, rgba(220, 20, 60, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 43, 43, 0.55), transparent);
 }
 
-/* ---------- 4. motion layer ---------- */
-
-/* Page / pane switch: a short cross-fade with a 2px lift (the dither rows still fire inside, staggered
-   by --i from panel.js). The transition is on opacity/transform only — composite-only, no layout thrash. */
+/* ---------- 5. motion layer ---------- */
 .pane { transition: opacity var(--t-mid) var(--ease), transform var(--t-mid) var(--ease); }
 .pane[hidden] { display: none; }
 
-/* Nav rows: a real transition instead of an instant swap, and a 1px nudge on the active row. */
 .navi, .btn, .px, .switch, .tab, .chord .cap, .jump, .link {
   transition:
     background-color var(--t-fast) var(--ease),
@@ -156,27 +271,19 @@ body {
 }
 .navi:active, .btn:active, .chord .cap:active { transform: scale(0.985); }
 
-/* Hover glow on the primary actions — subtle, never a neon wash. */
-.btn:not(:disabled):hover, .link:hover { text-shadow: 0 0 10px rgba(255, 23, 68, 0.35); }
-.px:focus-within { box-shadow: 0 0 0 1px rgba(220, 20, 60, 0.35), 0 0 24px rgba(220, 20, 60, 0.12); }
+.btn:not(:disabled):hover, .link:hover { text-shadow: 0 0 10px rgba(255, 43, 43, 0.32); }
+.px:focus-within { box-shadow: 0 0 0 1px rgba(255, 43, 43, 0.35), 0 0 24px rgba(195, 22, 29, 0.14); }
 
-/* The panel's own CRT-on/off keeps its steps() keyframes; the crimson layer only adds a glow during the
-   switch-on so the open reads in the new palette. */
-.frame.opening { box-shadow: var(--shadow), 0 0 40px rgba(220, 20, 60, 0.30); }
-.frame.shutting { box-shadow: var(--shadow), 0 0 24px rgba(220, 20, 60, 0.25); }
-
-/* Rows dissolve through the LED dither as before, tinted by the crimson glow while they settle. */
-.pane.enter > * { animation: dissolve-in 200ms step-end both; }
+.pane.enter > * { animation: dissolve-in 200ms step-end both, crimson-settle 320ms var(--ease) both; }
 @keyframes crimson-settle {
-  from { filter: drop-shadow(0 0 6px rgba(220, 20, 60, 0.35)); }
+  from { filter: drop-shadow(0 0 6px rgba(255, 43, 43, 0.3)); }
   to { filter: none; }
 }
-.pane.enter > * { animation: dissolve-in 200ms step-end both, crimson-settle 320ms var(--ease) both; }
 
-/* Reduced motion: the theme adds nothing that moves. The CRT switch stays because main.rs waits on it. */
 @media (prefers-reduced-motion: reduce) {
   .core::after { animation: none; opacity: 0.4; }
   .pane.enter > * { animation: dissolve-in 200ms step-end both; }
   .navi, .btn, .px, .switch, .tab, .chord .cap, .jump, .link { transition-duration: 1ms; }
+  .switch::after { transition: none; }
   .navi:active, .btn:active, .chord .cap:active, .core { transform: none; }
 }

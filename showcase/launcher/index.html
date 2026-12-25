@@ -10,75 +10,101 @@
 </head>
 <body>
 <div class="l-frame" id="frame">
-  <!-- top rail: identity left, state right -->
-  <header class="l-top">
-    <div class="l-id">
+  <!-- left rail: one entry per concern, inline SVG glyphs that carry the label when the rail goes narrow -->
+  <aside class="l-side">
+    <div class="l-brand">
       <span class="core" id="core" aria-hidden="true"></span>
-      <div>
-        <h1 class="l-name">J.A.R.V.I.S</h1>
-        <p class="l-sub"><span class="led on" id="led" aria-hidden="true"></span><span id="state">Ready</span> · <span id="clock">--:--</span></p>
-      </div>
+      <h1 class="l-name">J.A.R.V.I.S</h1>
     </div>
-    <nav class="l-nav" aria-label="Launcher links">
-      <a class="l-link" href="../panel/index.html" data-act="panel">Panel</a>
-      <a class="l-link" href="../onboarding/index.html" data-act="setup">Setup</a>
+    <nav class="l-sidenav" aria-label="Sections">
+      <a class="l-item is-on l-link" href="#" data-nav="home" aria-current="page" title="Home"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 7 8 2.5 13.5 7v5.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M6.2 13.5V9.4h3.6v4.1"/></svg><span>Home</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../ultron/index.html" data-act="ultron" data-nav="ultron" title="Ultron"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/><path d="M8 1.4v1.8M8 12.8v1.8M1.4 8h1.8M12.8 8h1.8"/></svg><span>Ultron</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../panel/index.html" data-act="panel-tab" data-nav="chat" data-tab="chat" title="Conversations"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6.2L2.5 13.2z"/></svg><span>Conversations</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../panel/index.html" data-act="panel-tab" data-nav="auto" data-tab="routines" title="Automation"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8.2l2.3 1.4"/></svg><span>Automation</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../panel/index.html" data-act="panel-tab" data-nav="screen" data-tab="screen" title="Screen Tools"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 13 .8-3 6.4-6.4a1.4 1.4 0 0 1 2 0l.2.2a1.4 1.4 0 0 1 0 2L6 12.2z"/><path d="M9.6 4.6 11.8 6.8"/></svg><span>Screen Tools</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../panel/index.html" data-act="panel-tab" data-nav="apps" data-tab="mcp" title="Applications"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1"/><rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1"/><rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1"/><rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1"/></svg><span>Applications</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../onboarding/index.html" data-act="setup" data-nav="setup" title="Settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M12.3 3.7l-1.2 1.2M4.9 11.1l-1.2 1.2"/></svg><span>Settings</span><span class="dot-pulse" aria-hidden="true"></span></a>
+      <a class="l-item l-link" href="../panel/index.html" data-act="panel-tab" data-nav="integrations" data-tab="integrations" title="Integrations"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.6 4.6 9.1 3.1a2.75 2.75 0 0 1 3.9 3.9l-1.5 1.5"/><path d="M8.4 11.4 6.9 12.9a2.75 2.75 0 0 1-3.9-3.9l1.5-1.5"/><path d="M6.2 9.8 9.8 6.2"/></svg><span>Integrations</span><span class="dot-pulse" aria-hidden="true"></span></a>
     </nav>
-  </header>
+    <p class="l-side-foot">0.8 crimson</p>
+  </aside>
 
-  <!-- the core: alive, audio-reactive, in the middle of everything -->
-  <section class="l-stage" aria-label="Assistant core">
-    <div class="hud" aria-hidden="true">
-      <span class="hud-ring r1"></span>
-      <span class="hud-ring r2"></span>
-      <span class="hud-ring r3"></span>
-      <span class="hud-arc a1"></span>
-      <span class="hud-arc a2"></span>
+  <!-- centre: status rail, core, command bar, tools, footer -->
+  <div class="l-main">
+    <header class="l-top">
+      <p class="l-sub"><span class="led on" id="led" aria-hidden="true"></span><span id="state">Ready</span></p>
+      <span class="l-clock" id="clock">--:--</span>
+      <nav class="l-nav" aria-label="Launcher links">
+        <a class="l-link" href="../panel/index.html" data-act="panel">Panel</a>
+        <a class="l-link" href="../onboarding/index.html" data-act="setup">Setup</a>
+      </nav>
+    </header>
+
+    <!-- the core: alive, audio-reactive, in the middle of everything -->
+    <section class="l-stage" aria-label="Assistant core">
+      <div class="hud" aria-hidden="true">
+        <span class="hud-ring r1"></span>
+        <span class="hud-ring r2"></span>
+        <span class="hud-ring r3"></span>
+        <span class="hud-arc a1"></span>
+        <span class="hud-arc a2"></span>
+      </div>
+      <div class="hud-core" id="hudCore" aria-hidden="true">
+        <span class="hud-glow"></span>
+        <span class="hud-heart"></span>
+      </div>
+      <p class="l-hello" id="hello">Good evening, sir.</p>
+    </section>
+
+    <!-- command bar: opensky grammar + freefall instant layer, handled locally before any model -->
+    <form class="l-bar" id="bar" role="search" autocomplete="off">
+      <span class="core sm" aria-hidden="true"></span>
+      <input id="cmd" type="text" spellcheck="false" aria-label="Command"
+             placeholder="label the send button · arrow to Privacy · scroll down · redact the email">
+      <kbd>Ctrl K</kbd>
+      <button class="l-send" type="submit" aria-label="Run command">Run</button>
+    </form>
+
+    <!-- suggestion chips: real Roamie commands, one click away -->
+    <div class="l-chips" id="chips" role="listbox" aria-label="Quick commands"></div>
+
+    <!-- tools: arm the on-screen ink layer with one click -->
+    <div class="l-tools" id="tools" role="toolbar" aria-label="Draw tools">
+      <button class="tool px" type="button" data-tool="pen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 13 .8-3 6.4-6.4a1.4 1.4 0 0 1 2 0l.2.2a1.4 1.4 0 0 1 0 2L6 12.2z"/></svg>Pen</button>
+      <button class="tool px" type="button" data-tool="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 12.5 12 4"/><path d="M6.6 4H12v5.4"/></svg>Arrow</button>
+      <button class="tool px" type="button" data-tool="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="4" width="11" height="8" rx="1"/></svg>Box</button>
+      <button class="tool px" type="button" data-tool="ellipse"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><ellipse cx="8" cy="8" rx="5.6" ry="4"/></svg>Circle</button>
+      <button class="tool px" type="button" data-tool="highlight"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10.4 10.4 4l1.8 1.8L5.8 12.2H4z"/><path d="M3 14h10"/></svg>Highlight</button>
+      <button class="tool px" type="button" data-tool="underline"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.4 3v4.4a3.6 3.6 0 0 0 7.2 0V3"/><path d="M4 13.4h8"/></svg>Underline</button>
+      <button class="tool px" type="button" data-tool="redact"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="11" height="4.4" rx="0.6" fill="currentColor" stroke="none"/></svg>Redact</button>
+      <span class="l-tools-sep" aria-hidden="true"></span>
+      <button class="tool px" type="button" id="undo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h6.4a3.1 3.1 0 1 1 0 6.2H6.4"/><path d="M5.6 5.4 3 8l2.6 2.6"/></svg>Undo</button>
+      <button class="tool px" type="button" id="clear"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M5 4.6l.6 8.2h4.8l.6-8.2"/></svg>Clear</button>
+      <button class="tool px mic" type="button" id="mic" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M4 8.4a4 4 0 0 0 8 0M8 12.4v1.6"/></svg>Mic</button>
     </div>
-    <div class="hud-core" id="hudCore" aria-hidden="true">
-      <span class="hud-glow"></span>
-      <span class="hud-heart"></span>
-    </div>
-    <p class="l-hello" id="hello">Good evening, sir.</p>
-  </section>
 
-  <!-- command bar: opensky grammar + freefall instant layer, handled locally before any model -->
-  <form class="l-bar" id="bar" role="search" autocomplete="off">
-    <span class="core sm" aria-hidden="true"></span>
-    <input id="cmd" type="text" spellcheck="false" aria-label="Command"
-           placeholder="label the send button · arrow to Privacy · scroll down · redact the email">
-    <kbd>Ctrl K</kbd>
-    <button class="l-send" type="submit" aria-label="Run command">Run</button>
-  </form>
-
-  <!-- tools: arm the on-screen ink layer with one click -->
-  <div class="l-tools" id="tools" role="toolbar" aria-label="Draw tools">
-    <button class="tool px" type="button" data-tool="pen">Pen</button>
-    <button class="tool px" type="button" data-tool="arrow">Arrow</button>
-    <button class="tool px" type="button" data-tool="box">Box</button>
-    <button class="tool px" type="button" data-tool="ellipse">Circle</button>
-    <button class="tool px" type="button" data-tool="highlight">Highlight</button>
-    <button class="tool px" type="button" data-tool="underline">Underline</button>
-    <button class="tool px" type="button" data-tool="redact">Redact</button>
-    <span class="l-tools-sep" aria-hidden="true"></span>
-    <button class="tool px" type="button" id="undo">Undo</button>
-    <button class="tool px" type="button" id="clear">Clear</button>
-    <button class="tool px mic" type="button" id="mic" aria-pressed="false">Mic</button>
+    <footer class="l-foot">
+      <span class="l-foot-keys">Esc clears marks · Enter runs ·</span>
+      <span>J.A.R.V.I.S 0.8 CRIMSON</span>
+    </footer>
   </div>
 
-  <!-- what just happened, newest first -->
-  <section class="l-feed" aria-live="polite" aria-label="Activity">
-    <h2 class="l-h">Activity</h2>
-    <ol class="feed" id="feed"></ol>
-    <p class="l-empty" id="empty">Nothing yet. Type a command or pick a tool.</p>
-  </section>
-
-  <footer class="l-foot">
-    <span>Esc clears marks</span>
-    <span>·</span>
-    <span>Enter runs</span>
-    <span>·</span>
-    <span>J.A.R.V.I.S 0.8 crimson</span>
-  </footer>
+  <!-- right rail: glass cards; hidden when the window gets narrow -->
+  <aside class="l-rail" aria-label="Activity and keys">
+    <section class="l-card l-feed" aria-live="polite" aria-label="Activity">
+      <h2 class="l-h">Activity</h2>
+      <ol class="feed" id="feed"></ol>
+      <p class="l-empty" id="empty">Nothing yet. Type a command or pick a tool.</p>
+    </section>
+    <section class="l-card">
+      <h2 class="l-h">Keys</h2>
+      <ul class="l-keys">
+        <li><kbd>Esc</kbd><span>clears marks</span></li>
+        <li><kbd>Enter</kbd><span>runs the command</span></li>
+        <li><kbd>Ctrl K</kbd><span>command bar</span></li>
+      </ul>
+    </section>
+  </aside>
 </div>
 <script src="../roamies/core.js"></script>
 <script src="../roamies/annotate.js"></script>

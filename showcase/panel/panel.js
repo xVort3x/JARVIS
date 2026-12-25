@@ -635,6 +635,35 @@
   function skillsPage() { return [group('Skills', 'Learned how-tos the chat follows.', null, el('p', { className: 'empty', textContent: 'Skills are saved in the sidecar; manage them from the chat.' }))]; }
   function mcpPage() { return [group('MCP', 'Connected servers and their tools.', null, el('p', { className: 'empty', textContent: 'MCP servers are managed from the chat.' }))]; }
   function subagentsPage() { return [group('Subagents', 'Specialists the chat hands background work to.', null, el('p', { className: 'empty', textContent: 'Subagents run with smaller models; configure from the chat.' }))]; }
+  // Integrations: the OpenCode (V) bridge. One menu op cycles the mode (off → code → always → off), so the
+  // switch predicts its own next state locally and the sidecar's next state confirms or corrects it; status
+  // stays exactly what was probed — unchecked reads "Not checked yet", never a fabricated connected.
+  function integrationsPage() {
+    const v = state.vlink ?? { mode: 'off', connected: false, version: null, checked: false };
+    const MODE = {
+      off: ['Off', 'Chat answers everything itself.'],
+      code: ['Code tasks only', 'Coding asks go to OpenCode (V); the rest stays here.'],
+      always: ['Always', 'Every request goes to OpenCode (V).'],
+    };
+    const [mode, modeHint] = MODE[v.mode] ?? [String(v.mode ?? 'off'), ''];
+    const status = !v.checked ? 'Not checked yet'
+      : v.connected ? `Connected${v.version ? ` · OpenCode ${v.version}` : ''}`
+      : 'OpenCode service not found';
+    const read = (label, value) => el('div', { className: 'setting' },
+      el('span', { textContent: label }, el('small', { textContent: value })));
+    return [
+      group('OpenCode (V)', 'Coding tasks delegated to your own OpenCode agent over the local bridge.', null,
+        toggle('Delegate to OpenCode', `${modeHint} Cycles off → code → always.`, v.mode !== 'off', () => {
+          // Optimistic: step the cycle now; the sidecar's broadcast state is the authority either way.
+          const NEXT = { off: 'code', code: 'always', always: 'off' };
+          if (state.vlink) state.vlink.mode = NEXT[state.vlink.mode] ?? 'code';
+          act('opencodebridge');
+          render('opencodebridge');
+        }, 'opencodebridge'),
+        read('Mode', mode),
+        read('Bridge', status)),
+    ];
+  }
   function modelPage() {
     const on = state.providers.filter((p) => p.on);
     const model = state.model ? `${state.model.provider}:${state.model.id}` : '';
@@ -1004,7 +1033,7 @@
   }
 
   // ---------------------------------------------------------------- render
-  const PANES = { home, chat: chatPage, memory, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, screen: screenPage, shortcuts: shortcutsPage, routines: routinesPage, studio: studioPage, general: generalPage, about: aboutPage, secondbrain: secondBrainPage, skills: skillsPage, mcp: mcpPage, subagents: subagentsPage };
+  const PANES = { home, chat: chatPage, memory, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, screen: screenPage, shortcuts: shortcutsPage, routines: routinesPage, studio: studioPage, general: generalPage, about: aboutPage, secondbrain: secondBrainPage, skills: skillsPage, mcp: mcpPage, subagents: subagentsPage, integrations: integrationsPage };
   // focusKey: what to focus after (a data-k, or an element id); otherwise whatever had focus keeps it.
   function render(focusKey, animate = false) {
     if (!state) return;
@@ -1072,8 +1101,12 @@
     if (changed) { t.classList.remove('ping'); void t.offsetWidth; t.classList.add('ping'); }
     if (focus) t.focus();
   }
+  // Switch an already-built panel window to a named tab. Guarded by PANES so a bogus name is a no-op.
+  window.__panelTab = (name) => { if (!PANES[name]) return; show(name, true); };
   document.querySelector('.side').addEventListener('animationend', (e) => e.target.classList.remove('ping'));
   for (const t of TABS) navi(t).addEventListener('click', () => show(t));
+  // ULTRON lives in its own window: the sidebar entry opens it and leaves the current page where it was.
+  $('nav-ultron')?.addEventListener('click', () => { if (TAURI) TAURI('open_ultron').catch(() => {}); else location.href = '../ultron/index.html'; });
   // The search field: filter the sidebar as you type, Enter opens the first match, Esc clears it (and only it).
   const jump = $('jump');
   const jumpItems = [...document.querySelectorAll('.navi')];
@@ -1224,6 +1257,14 @@
   // before this script has run).
   window.__panelOpen();
 
+  // ?tab= selects a pane on load (launcher spine opening a fresh window, or a preview URL). Guarded by
+  // PANES so a bogus name is a no-op; render catches up once state arrives.
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const t = q.get('tab');
+    if (t && PANES[t]) { show(t, true); if (q.get('mtab')) ui.mtab = q.get('mtab'); }
+  })();
+
   // ---------------------------------------------------------------- browser preview
   function preview() {
     document.title = 'J.A.R.V.I.S panel (preview with sample data)';
@@ -1279,6 +1320,8 @@
       elevenModel: 'eleven_flash_v2_5', elevenModels: ['eleven_flash_v2_5', 'eleven_multilingual_v2'],
       voice: { on: true, keys: 'Ctrl+Alt', ready: true, mac: false, mute: true, mics: [{ id: 'BuiltIn', name: 'MacBook Pro Microphone' }, { id: 'airpods', name: 'AirPods Pro' }], mic: '', micAuto: 'MacBook Pro Microphone', wakeWord: false, wakeName: 'Jarvis', wakeProblem: false, download: null, mode: 'handsfree', vad: { pause: 1.5, sensitivity: 'normal' } }, askKeys: '⌥⌘', aware: { on: true, mode: 'front', private: false, exclusions: ['1password', 'logonui', 'InPrivate', 'my bank'] }, brief: { on: true, todoist: false, canTodoist: true }, focus: { until: null, task: '', list: ['YouTube', 'Reddit', 'X', 'Steam', 'Netflix'], custom: false }, sync: { dir: '', at: null, error: null, paused: false }, shortcuts: { talk: { value: 'control+option', pairs: [['control+option', 'Control+Option'], ['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] }, keys: [{ id: 'summon', words: 'Control+Option+S' }, { id: 'snap', words: 'Control+Option+A' }, { id: 'list', words: 'Control+Option+L' }] }, writeKeys: { value: 'option+command', pairs: [['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] },
       sound: false, actions: false, brief: false, localAwareness: true, studioListening: false, login: { on: true },
+      // OpenCode (V) bridge: unchecked sample — the pane says "Not checked yet" instead of inventing a status.
+      vlink: { mode: 'code', connected: false, version: null, checked: false },
       intro: false,
     };
     if (q.has('busy')) Object.assign(s, { busy: true, status: { state: 'busy', text: 'Reading notes.md' } });
@@ -1300,7 +1343,6 @@
       engine: { ok: false, reason: 'engine', message: "VoiceStudio's voice engine isn't ready (CosyVoice): not installed. Pick or install an engine in VoiceStudio, then press Check again." },
     };
     if (q.has('studio')) Object.assign(s, { tts: 'voicestudio', studio: STUDIO[q.get('studio')] ?? STUDIO.on });
-    if (q.get('tab')) setTimeout(() => { if (q.get('mtab')) ui.mtab = q.get('mtab'); show(q.get('tab')); }, 0);
     setTimeout(() => window.__panel({ kind: 'state', state: s }), 0);
     return async (cmd, args) => {
       if (cmd !== 'sidecar_send') return null;
@@ -1308,6 +1350,9 @@
       if (args.msg?.type === 'copy_problem') setTimeout(() => window.__panel({ kind: 'copied', which: 'problem', ok: q.get('copy') !== 'fail' }), 150);
       const id = args.msg?.id ?? '';
       if (id.startsWith('size:')) { s.size = id.slice(5); setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }
+      // The bridge cycle: the flip already stepped s.vlink.mode optimistically; echo the state back the way
+      // the sidecar's broadcast would, so the readouts settle on the same value.
+      if (id === 'opencodebridge') setTimeout(() => window.__panel({ kind: 'state', state: s }), 120);
       if (id.startsWith('tts:')) { s.tts = id.slice(4); s.studio = s.tts === 'voicestudio' ? STUDIO[q.get('studio')] ?? STUDIO.on : null; setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }
       if (id.startsWith('studiovoice:') && s.studio) { s.studio.voice = id.slice(12) === 'default' ? null : id.slice(12); setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }
       return null;

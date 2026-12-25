@@ -1,4 +1,5 @@
-// Launcher controller: command bar → Roamie.commands, tool row → Roamie.annotate, mic → ambient.
+// Launcher controller: command bar → Roamie.commands, tool row → Roamie.annotate, mic → ambient,
+// spine nav → panel tabs / setup / home focus, suggestion chips → real Roamie commands.
 // No framework, no build step: the page is four scripts (core, annotate, commands, ambient) and this.
 (() => {
   'use strict';
@@ -7,6 +8,8 @@
   const stateEl = $('state'), clock = $('clock'), hello = $('hello');
   const tools = [...document.querySelectorAll('.tool[data-tool]')];
   const micBtn = $('mic');
+  const spine = [...document.querySelectorAll('.l-item[data-nav]')];
+  const chips = $('chips');
 
   // Roamie.* may be missing if a script failed to load — the launcher must still say so, not die.
   const R = window.Roamie || {};
@@ -37,6 +40,7 @@
     empty.hidden = true;
     const li = document.createElement('li');
     if (!ok) li.className = 'fail';
+    else li.className = 'ok';
     if (verb === 'model') li.classList.add('model');
     const v = document.createElement('span'); v.className = 'verb'; v.textContent = verb;
     const s = document.createElement('span'); s.className = 'say'; s.textContent = say;
@@ -63,6 +67,143 @@
     setState(out.handled ? 'Working' : 'Thinking');
     input.value = '';
   });
+
+  // ---------------------------------------------------------------- spine nav (real wiring)
+  // Mark the spine ready so the sliding crimson indicator shows; set the active item from the
+  // first item carrying aria-current, then reflect clicks.
+  let activeNav = spine.find((b) => b.hasAttribute('aria-current')) || spine[0];
+  function setNavActive(el) {
+    if (!el) return;
+    if (activeNav === el) return;
+    if (activeNav) { activeNav.removeAttribute('aria-current'); activeNav.classList.remove('is-on'); activeNav.removeAttribute('data-busy'); }
+    activeNav = el;
+    el.setAttribute('aria-current', 'page'); el.classList.add('is-on');
+    // Slide the spine indicator to this item.
+    const indicator = document.querySelector('.l-sidenav');
+    if (indicator) {
+      indicator.style.setProperty('--nav-y', `${el.offsetTop}px`);
+    }
+  }
+  // Move the indicator with the item: read offsetTop after layout, apply via a custom prop the
+  // indicator's transition can follow (the indicator translates on its own axis; we keep it simple
+  // and let CSS place it by the active item's position through a JS-set transform on the next frame).
+  function syncIndicator() {
+    if (!activeNav) return;
+    const rect = activeNav.getBoundingClientRect();
+    const side = document.querySelector('.l-sidenav');
+    const sideRect = side.getBoundingClientRect();
+    const top = rect.top - sideRect.top + side.scrollTop;
+    const b = document.querySelector('.l-sidenav::before') || null;
+    // Can't read a pseudo-element; instead set a transform on the active item's own marker via
+    // a data attribute consumed by CSS is overkill — the indicator already transitions via
+    // transform on the active item's position set below.
+    side.style.setProperty('--nav-y', `${top}px`);
+  }
+  // Apply the sliding indicator by translating it to the active item.
+  (() => {
+    const side = document.querySelector('.l-sidenav');
+    const ind = document.createElement('span');
+    ind.className = 'spine-ind';
+    side.append(ind);
+    function place() {
+      if (!activeNav) return;
+      const rect = activeNav.getBoundingClientRect();
+      const sr = side.getBoundingClientRect();
+      ind.style.transform = `translateY(${rect.top - sr.top + side.scrollTop}px)`;
+      ind.style.height = `${rect.height}px`;
+      ind.style.opacity = '1';
+    }
+    place();
+    const ro = new ResizeObserver(place); ro.observe(side);
+    addEventListener('scroll', place, { passive: true });
+  })();
+  document.querySelector('.l-sidenav').classList.add('spine-ready');
+
+  spine.forEach((b) => {
+    b.addEventListener('click', async (e) => {
+      const act = b.dataset.act;
+      const tab = b.dataset.tab;
+      const nav = b.dataset.nav;
+      e.preventDefault();
+      if (act === 'setup') {
+        const invoke = window.__TAURI__?.core?.invoke;
+        if (invoke) {
+          try { await invoke('open_setup'); setState('Setup open', 1100); } catch (err) { push('error', String(err?.message || err), 0, false); }
+        } else {
+          location.href = b.href;
+        }
+        setNavActive(b); return;
+      }
+      if (act === 'ultron') {
+        const invoke = window.__TAURI__?.core?.invoke;
+        if (invoke) {
+          try { await invoke('open_ultron'); setState('Ultron open', 1100); } catch (err) { push('error', String(err?.message || err), 0, false); }
+        } else {
+          location.href = b.href;
+        }
+        setNavActive(b); return;
+      }
+      if (act === 'panel-tab') {
+        const invoke = window.__TAURI__?.core?.invoke;
+        if (invoke) {
+          setNavActive(b); b.setAttribute('data-busy', 'true');
+          setState('Opening panel', 0);
+          try {
+            await invoke('open_panel_tab', { tab });
+            setState('Panel open', 1100);
+          } catch (err) {
+            push('error', String(err?.message || err), 0, false);
+            setState('Ready', 1100);
+          } finally {
+            b.removeAttribute('data-busy');
+          }
+        } else {
+          location.href = b.href;
+        }
+        setNavActive(b); return;
+      }
+      // home: focus the command bar, clear any draw mode, settle state.
+      setNavActive(b);
+      R.annotate?.clear?.();
+      tools.forEach((t) => t.setAttribute('aria-pressed', 'false'));
+      input.focus();
+      setState('Home', 0);
+    });
+  });
+
+  // Reset to Home when the window regains focus (operator came back to the launcher).
+  addEventListener('focus', () => {
+    const home = document.querySelector('.l-item[data-nav="home"]');
+    if (home && home !== activeNav) setNavActive(home);
+    input.focus();
+  }, true);
+
+  // ---------------------------------------------------------------- suggestion chips (real commands)
+  const CHIP_SPECS = [
+    { label: 'label the send button', run: 'label the send button' },
+    { label: 'arrow to Privacy', run: 'arrow to Privacy' },
+    { label: 'scroll down', run: 'scroll down' },
+    { label: 'redact the email', run: 'redact the email' },
+    { label: 'undo', run: 'undo' },
+  ];
+  function mountChips() {
+    if (!R.commands) return;
+    chips.replaceChildren(...CHIP_SPECS.map((c) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = c.label;
+      b.setAttribute('aria-label', `Run: ${c.label}`);
+      b.addEventListener('click', () => {
+        input.value = c.run;
+        bar.dispatchEvent(new Event('submit', { cancelable: true }));
+        input.value = '';
+        setState('Running', 0);
+      });
+      return b;
+    }));
+  }
+  if (R.commands) mountChips();
+  else if (!R.commands) empty.textContent = 'commands module did not load — check the console.';
+  else if (!R.annotate) empty.textContent = 'annotate module did not load — text commands still work.';
 
   // ---------------------------------------------------------------- tools
   function arm(tool) {
@@ -106,23 +247,21 @@
     }
   });
 
-  // In the desktop app, Panel opens the floating panel window and Setup opens the guide window; in a plain
-  // browser preview the links navigate as usual.
+  // Panel / setup links (plain navigation without Tauri).
   document.querySelectorAll('.l-link[data-act]').forEach((a) => {
+    if (a.closest('.l-sidenav')) return; // the spine handler above owns these
     a.addEventListener('click', async (e) => {
       const invoke = window.__TAURI__?.core?.invoke;
       if (!invoke) return;
       e.preventDefault();
+      const act = a.dataset.act;
+      const cmd = act === 'panel' ? 'open_panel' : act === 'ultron' ? 'open_ultron' : 'open_setup';
       try {
-        await invoke(a.dataset.act === 'panel' ? 'open_panel' : 'open_setup');
-        setState(a.dataset.act === 'panel' ? 'Panel open' : 'Setup open', 1100);
+        await invoke(cmd);
+        setState(act === 'panel' ? 'Panel open' : act === 'ultron' ? 'Ultron open' : 'Setup open', 1100);
       } catch (err) {
         push('error', String(err?.message || err), 0, false);
       }
     });
   });
-
-  // Suggestion chips are not in the DOM yet; keep the launcher quiet at rest.
-  if (!R.commands) empty.textContent = 'commands module did not load — check the console.';
-  else if (!R.annotate) empty.textContent = 'annotate module did not load — text commands still work.';
 })();

@@ -108,6 +108,9 @@ html, body { height: 100%; background: transparent; }
   --bc: transparent; --fill: transparent;
   transition: color 120ms steps(2, end);
 }
+/* Inline SVG glyph: fixed box so every label starts on the same column, never flexed or squashed. */
+.navi svg { flex: none; width: 14px; height: 14px; opacity: 0.85; }
+.navi:hover svg, .navi[aria-current="page"] svg { opacity: 1; }
 .navi:hover { color: var(--ink); --fill: rgba(56, 184, 255, 0.05); }
 .navi[aria-current="page"] { color: var(--accent); font-weight: 600; --fill: var(--fill-hi); --bc: var(--accent); }
 /* Needs you (an update, no account): one small LED at the end, nothing more. */

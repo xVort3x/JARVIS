@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULTRON — Rogue Intelligence</title>
+<link rel="stylesheet" href="../theme/crimson.css">
+<link rel="stylesheet" href="ultron.css">
+</head>
+<body class="u-body">
+<div class="u-app" id="app">
+
+  <!-- ── header: brand · state pill · voice controls ─────────────────────────────── -->
+  <header class="u-head">
+    <div class="u-brand">
+      <span class="u-sigil" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/>
+          <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>
+        </svg>
+      </span>
+      <div class="u-brand-text">
+        <h1 class="u-brand-name">ULTRON</h1>
+        <p class="u-brand-sub">Rogue intelligence · local shell</p>
+      </div>
+    </div>
+    <div class="u-head-right">
+      <span class="u-state-pill" id="statePill" data-state="idle" role="status" aria-live="polite">
+        <i aria-hidden="true"></i><span id="stateText">idle</span>
+      </span>
+      <button class="u-icon-btn" id="muteBtn" type="button" aria-pressed="false" title="Mute voice (M)" aria-label="Mute voice">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.2h2.2L8.3 3.4v9.2L5.2 9.8H3z"/><path class="u-wave" d="M10.6 6a2.8 2.8 0 0 1 0 4"/><path class="u-wave" d="M12.3 4.4a5 5 0 0 1 0 7.2"/><path class="u-mute-x" d="m10.6 6 3 4M13.6 6l-3 4"/></svg>
+      </button>
+      <button class="u-icon-btn" id="gearBtn" type="button" aria-pressed="false" aria-controls="settings" title="Voice settings (S)" aria-label="Voice settings">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M12.3 3.7l-1.2 1.2M4.9 11.1l-1.2 1.2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── main: the orb stage | the transcript + composer ─────────────────────────── -->
+  <main class="u-grid">
+    <section class="u-stage" id="orbStage" aria-label="Ultron core">
+      <div class="u-orb-tilt" id="orbTilt">
+        <div class="u-orb-drift">
+          <div class="u-orb-scene" id="orbScene" data-state="idle" role="img" aria-label="Ultron orb. Click to interrupt speech." tabindex="0">
+
+            <!-- layer 1 · halo -->
+            <div class="u-layer u-layer-halo" style="--z:-160px;--s:1.145">
+              <svg viewBox="0 0 400 400" aria-hidden="true">
+                <defs>
+                  <radialGradient id="u-halo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#ff4d4d" stop-opacity="0.55"/>
+                    <stop offset="0.42" stop-color="#c3161d" stop-opacity="0.26"/>
+                    <stop offset="1" stop-color="#c3161d" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="200" cy="200" r="190" fill="url(#u-halo)"/>
+              </svg>
+            </div>
+
+            <!-- layer 2 · outer reticle -->
+            <div class="u-layer u-layer-ret" style="--z:-70px;--s:1.064">
+              <svg viewBox="0 0 400 400" fill="none" aria-hidden="true">
+                <g class="u-spin-rev">
+                  <circle cx="200" cy="200" r="166" stroke="#2a1114" stroke-width="1"/>
+                  <circle cx="200" cy="200" r="152" stroke="#ff2b2b" stroke-opacity="0.38" stroke-width="1.4" stroke-dasharray="2 7"/>
+                  <path d="M200 28a172 172 0 0 1 121 50" stroke="#ff4d4d" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M200 372a172 172 0 0 1-121-50" stroke="#ff4d4d" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+                </g>
+                <g stroke="#ff8a8a" stroke-opacity="0.5" stroke-width="1.2">
+                  <path d="M200 26v12M200 362v12M26 200h12M362 200h12"/>
+                </g>
+              </svg>
+            </div>
+
+            <!-- layer 3 · shell (the sphere) -->
+            <div class="u-layer u-layer-shell" style="--z:0px;--s:1">
+              <svg viewBox="0 0 400 400" aria-hidden="true">
+                <defs>
+                  <radialGradient id="u-sphere" cx="38%" cy="32%" r="72%">
+                    <stop offset="0" stop-color="#fff1f1"/>
+                    <stop offset="0.08" stop-color="#ff9a9a"/>
+                    <stop offset="0.28" stop-color="#ff2b2b"/>
+                    <stop offset="0.56" stop-color="#c3161d"/>
+                    <stop offset="0.82" stop-color="#5a0a0e"/>
+                    <stop offset="1" stop-color="#1a0406"/>
+                  </radialGradient>
+                  <filter id="u-soft" x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="5"/>
+                  </filter>
+                </defs>
+                <circle cx="200" cy="200" r="118" fill="url(#u-sphere)"/>
+                <g stroke="#ffd9d9" stroke-opacity="0.14" stroke-width="1" fill="none">
+                  <ellipse cx="200" cy="200" rx="58" ry="118"/>
+                  <ellipse cx="200" cy="200" rx="96" ry="118"/>
+                  <ellipse cx="200" cy="200" rx="118" ry="118"/>
+                  <ellipse cx="200" cy="164" rx="104" ry="24"/>
+                  <ellipse cx="200" cy="128" rx="76" ry="17"/>
+                  <ellipse cx="200" cy="236" rx="104" ry="24"/>
+                  <ellipse cx="200" cy="272" rx="76" ry="17"/>
+                </g>
+                <ellipse cx="160" cy="140" rx="34" ry="21" fill="#ffffff" opacity="0.32" filter="url(#u-soft)"/>
+                <circle cx="200" cy="200" r="118" fill="none" stroke="#ff5c7a" stroke-opacity="0.45" stroke-width="1.2"/>
+              </svg>
+            </div>
+
+            <!-- layer 4 · iris + pupil -->
+            <div class="u-layer u-layer-iris" style="--z:52px;--s:0.953">
+              <svg viewBox="0 0 400 400" fill="none" aria-hidden="true">
+                <defs>
+                  <radialGradient id="u-pupil" cx="42%" cy="38%" r="66%">
+                    <stop offset="0" stop-color="#ffffff"/>
+                    <stop offset="0.22" stop-color="#ff8a8a"/>
+                    <stop offset="0.55" stop-color="#ff2b2b"/>
+                    <stop offset="1" stop-color="#5a0a0e"/>
+                  </radialGradient>
+                </defs>
+                <g class="u-spin-slow">
+                  <circle cx="200" cy="200" r="70" stroke="#ff2b2b" stroke-opacity="0.30" stroke-width="1.2"/>
+                  <circle cx="200" cy="200" r="62" stroke="#ff5c7a" stroke-opacity="0.55" stroke-width="2.4" stroke-dasharray="15 11" stroke-linecap="round"/>
+                  <g stroke="#ff8a8a" stroke-opacity="0.55" stroke-width="1.2">
+                    <path d="M200 134v12M200 254v12M134 200h12M254 200h12"/>
+                  </g>
+                </g>
+                <circle cx="200" cy="200" r="34" fill="url(#u-pupil)"/>
+                <circle cx="200" cy="200" r="34" stroke="#ffb4b4" stroke-opacity="0.5" stroke-width="1"/>
+              </svg>
+            </div>
+
+            <!-- layer 5 · sparks + scan arc -->
+            <div class="u-layer u-layer-sparks" style="--z:96px;--s:0.913">
+              <svg viewBox="0 0 400 400" fill="none" aria-hidden="true">
+                <g class="u-scan-wrap">
+                  <path d="M200 64a136 136 0 0 1 118 68" stroke="#ff8a8a" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round"/>
+                </g>
+                <g fill="#ffd9d9">
+                  <circle class="u-spark s1" cx="96" cy="132" r="2.6"/>
+                  <circle class="u-spark s2" cx="308" cy="252" r="2.2"/>
+                  <circle class="u-spark s3" cx="120" cy="286" r="2"/>
+                </g>
+              </svg>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <p class="u-caption" id="caption" aria-live="polite">say something, or press the mic</p>
+      <p class="u-matchline" id="matchLine" aria-live="polite"></p>
+    </section>
+
+    <section class="u-panel" aria-label="Conversation">
+      <div class="u-log-wrap">
+        <p class="u-log-empty" id="logEmpty">No messages yet. Try “take over the world”.</p>
+        <ol class="u-log" id="log" aria-live="polite" aria-relevant="additions text"></ol>
+      </div>
+
+      <div class="u-voice-row" role="group" aria-label="Voice input">
+        <button class="u-btn u-btn-mic" id="micBtn" type="button" aria-pressed="false" title="Ask one question by voice">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M4 8.4a4 4 0 0 0 8 0M8 12.4v1.6"/></svg>
+          <span>Mic</span>
+        </button>
+        <button class="u-btn u-btn-voice" id="voiceBtn" type="button" aria-pressed="false" title="Hands-free voice loop until you say “end voice mode”">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 0 1 11 0"/><rect x="2.2" y="7.6" width="2.6" height="4.4" rx="1.2"/><rect x="11.2" y="7.6" width="2.6" height="4.4" rx="1.2"/><path d="M8 13.6h2.2"/></svg>
+          <span>Voice mode</span>
+        </button>
+        <button class="u-btn u-btn-stop" id="interruptBtn" type="button" hidden title="Interrupt (Esc)">
+          <span>Interrupt</span>
+        </button>
+      </div>
+
+      <form class="u-form" id="form" autocomplete="off">
+        <span class="u-prompt" aria-hidden="true">&gt;</span>
+        <input id="ask" type="text" spellcheck="false" placeholder="Ask Ultron…" aria-label="Ask Ultron">
+        <button class="u-send" type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ── settings drawer: voice speed, mute, connections, scripted matrix ────────── -->
+  <div class="u-drawer-clip">
+  <aside class="u-settings" id="settings" aria-label="Voice and brain settings" aria-hidden="true">
+    <header class="u-set-head">
+      <h2>Voice &amp; brain</h2>
+      <button class="u-icon-btn" id="closeSet" type="button" aria-label="Close settings">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+      </button>
+    </header>
+
+    <div class="u-set-block">
+      <label class="u-set-label" for="speed">Voice speed <output id="speedVal" for="speed">1.10×</output></label>
+      <input class="u-range" id="speed" type="range" min="0.75" max="1.5" step="0.05" value="1.1">
+      <p class="u-hint">0.75–1.50. Saved on this machine.</p>
+    </div>
+
+    <div class="u-set-block u-set-row">
+      <span class="u-set-label">Mute voice</span>
+      <button class="u-switch" id="muteChk" type="button" role="switch" aria-checked="false" aria-label="Mute voice"><span></span></button>
+    </div>
+
+    <div class="u-set-block">
+      <p class="u-set-label">Connections</p>
+      <ul class="u-conn">
+        <li><span>Voice out</span><b id="fishState">checking…</b></li>
+        <li><span>Brain</span><b id="brainState">checking…</b></li>
+        <li><span>Speech in</span><b id="srState">checking…</b></li>
+      </ul>
+    </div>
+
+    <div class="u-set-block">
+      <p class="u-set-label">Scripted tests <span class="u-set-count" id="matrixCount"></span></p>
+      <p class="u-hint" id="matrixNow">Type a question to see which tests match.</p>
+      <ul class="u-matrix" id="matrix"></ul>
+      <p class="u-set-label u-set-sub">Falls through to the brain</p>
+      <ul class="u-matrix u-matrix-probe" id="probes"></ul>
+    </div>
+  </aside>
+  </div>
+
+  <div class="u-toast" id="toast" role="status" aria-live="assertive" hidden></div>
+</div>
+
+<script src="ultron-replies.js"></script>
+<script src="ultron.js"></script>
+</body>
+</html>

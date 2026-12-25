@@ -6,6 +6,8 @@
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
 import { Agent } from '@kenkaiiii/gg-agent';
 import { ClaudeCodeAgent, closeSpare } from './claudecode.mjs';
+import { OpenCodeAgent, opencodeRoute, vlinkStatus } from './vlink.mjs';
+import { jobKinds } from './route.mjs';
 import { SAFE, checkDrawAction, checkLink, checkOpen, checkRead, checkWrite, redactArgs } from './safety.mjs';
 import { agentsRoot, createAgents, holdAfterLaunch, newsDesk, wantsAgent } from './agents.mjs';
 import { agentEvents, stallWatch } from './agentstream.mjs';
@@ -48,6 +50,7 @@ import { createSpeaker } from './speaker.mjs';
 import { createGmail } from './gmail.mjs';
 import { ELEVEN_DEFAULT_VOICE, ELEVEN_MODEL, ELEVEN_MODELS, ELEVEN_VOICES } from './eleven.mjs';
 import { FISH_CHOICES } from './fish.mjs';
+import { createUltron } from './ultron.mjs';
 import { GROQ_BASE_URL, GROQ_MODELS, GROQ_DEFAULT_MODEL } from './groq.mjs';
 import { GEMINI_FREE_MODEL } from './gemini-models.mjs';
 import { GEMINI_CHOICES, GEMINI_DEFAULT_VOICE, GEMINI_LOOK_VOICES, GEMINI_MODEL, GEMINI_VOICES } from './gemini.mjs';
@@ -823,6 +826,40 @@ const BUDGET_CAP = 120_000;
 // Tokens per request: kept tight for a quick reply out loud. The ChatGPT plan has its own windows (accountId).
 let credsAccountId;
 const requestBudget = () => Math.min(BUDGET_CAP, getContextWindow(config.model, { provider: config.provider, ...(agentRoute === 'api' && credsAccountId ? { accountId: credsAccountId } : {}) }) * 0.5);
+// The V link: a coding task runs in the operator's own OpenCode (V) over its local service, and V's answer
+// comes back as an ordinary reply. off = never, code = only when route.mjs says the request is code,
+// always = every request. ROAMIES_VLINK overrides config.opencodeBridge (both default to 'code').
+const VLINK_MODES = new Set(['off', 'code', 'always']);
+function vlinkMode() {
+  const raw = String(process.env.ROAMIES_VLINK ?? config.opencodeBridge ?? 'code').toLowerCase();
+  return VLINK_MODES.has(raw) ? raw : 'code';
+}
+function vlinkFor(text) {
+  const mode = vlinkMode();
+  if (mode === 'off') return false;
+  if (mode === 'always') return true;
+  return jobKinds(text).includes('code');
+}
+// OpenCode's session for this conversation, so a rebuilt agent continues it instead of starting over.
+let vlinkResume = null;
+// The bridge's health for the panel: one local GET, probed when the panel opens and after a mode change,
+// cached between probes so panelState() stays synchronous.
+let vlinkCache = { at: 0, connected: false, version: null };
+let vlinkProbing = null;
+function vlinkProbe(force = false) {
+  if (vlinkProbing) return vlinkProbing;
+  if (!force && Date.now() - vlinkCache.at < 15_000) return Promise.resolve(vlinkCache);
+  vlinkProbing = (async () => {
+    try {
+      const s = await vlinkStatus();
+      vlinkCache = { at: Date.now(), connected: !!s.connected, version: s.version ?? null };
+    } catch { vlinkCache = { at: Date.now(), connected: false, version: null }; }
+    vlinkProbing = null;
+    if (panelOpen) panel();
+    return vlinkCache;
+  })();
+  return vlinkProbing;
+}
 // Claude Code's session for this conversation, so a rebuilt agent continues it instead of starting over.
 let ccResume = null;
 // The Claude Code process when Anthropic is signed in with Claude (else null: the API, with a key or another provider).
@@ -847,12 +884,26 @@ async function agentModel() {
 let agentRoute = null;
 // The chat's thinking level (null: off); side calls never think harder than this.
 const CHAT_THINKING = process.env.ROAMIES_THINKING === 'off' ? null : process.env.ROAMIES_THINKING || 'medium';
-function makeAgent(cc) {
+function makeAgent(cc, vl = null) {
   const m = getModel(config.model);
   controller = new AbortController();
   const prior = forProvider(session?.messages ?? [], session?.provider, config.provider);
   if (session) { session.provider = config.provider; session.model = config.model; }
-  agentRoute = cc ? 'claude-code' : 'api';
+  agentRoute = vl ? 'opencode' : cc ? 'claude-code' : 'api';
+  // The V link: V keeps its own identity and its own tools — no system prompt, no budget, no transformContext
+  // from this side. The task text and the conversation seed are the whole payload; the answer is reply text.
+  if (vl) {
+    const sid = session?.id;
+    agent = new OpenCodeAgent({
+      cwd: HOME,
+      priorMessages: prior,
+      signal: controller.signal,
+      resume: vlinkResume?.session === sid ? vlinkResume.state : null,
+      onResume: (state) => { vlinkResume = { session: sid, state }; },
+      log: (event, extra) => logLine(event, extra),
+    });
+    return;
+  }
   const common = {
     model: config.model,
     system: system(),
@@ -1066,6 +1117,29 @@ function applyPendingFold() {
 async function sideRoute() {
   return { provider: config.provider, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(config.provider, m), cwd: HOME, chatThinking: CHAT_THINKING };
 }
+// The /ultron page: scripted replies, low-latency brain turns (thinking off), Fish REST mp3, and status.
+// Keys stay here: voiceKey('fish') for Fish, the normal side route for the brain.
+const ultron = createUltron({
+  send,
+  getFishKey: () => voiceKey('fish'),
+  getFishVoice: () => lookVoice(),
+  getFishModel: () => config.fishModel || 's2.1-pro',
+  run: async ({ system, text, signal }) => {
+    const route = await sideRoute();
+    const out = await oneShot({ ...route, chatThinking: null, system, text, signal });
+    return { text: out.text, model: out.model };
+  },
+  brain: async () => {
+    const route = await sideRoute();
+    if (!route?.model) return { ok: false, note: 'no model chosen' };
+    if (route.cc) return { ok: true, model: route.model };
+    try {
+      const c = await route.credsFor(route.model);
+      if (c?.accessToken || c?.apiKey) return { ok: true, model: route.model };
+      return { ok: false, note: `no key for ${route.model}` };
+    } catch { return { ok: false, note: `no key for ${route.model}` }; }
+  },
+});
 async function learnFacts(facts) {
   const added = [];
   for (const f of facts) {
@@ -1184,29 +1258,44 @@ async function pruneUsage() {
 }
 let lastReply = '', lastFailed = false;
 // The agent for the next request, made or rebuilt if needed: null when ready, else what to tell the user.
-async function readyAgent() {
+async function readyAgent(text = '') {
   await resumed;
   await voiceKeysLoaded;
+  // A coding task runs on V when its service answers; if it doesn't, the normal provider takes the request —
+  // a down OpenCode never blocks a reply, it just costs the delegation.
+  let vl = null;
+  if (vlinkFor(text)) {
+    try { vl = await opencodeRoute({ log: (event, extra) => logLine(event, extra) }); } catch { vl = null; }
+    if (!vl) logLine('vlink_down', { mode: vlinkMode() });
+    else vlinkCache = { at: Date.now(), connected: true, version: vl.version ?? null }; // a live route is the freshest probe
+  }
   await refreshAuth();
-  if (!ensureModel()) { openPanel('model'); return 'Sign in to an AI provider first: I opened the Model page for you. Then ask me again!'; }
-  if (config.provider === 'local') {
-    if (!getModel(config.model)) await syncLocal();
-    const s = serverFor(servers(), config.model), r = s && local.status.get(s.id);
-    if (!getModel(config.model)) {
-      if (!s) return `That model's server isn't on the Model page in ${PANEL} anymore. Pick another model there.`;
-      return r?.ok ? `${s.label} doesn't have ${parseLocalModelId(config.model)?.rawId ?? 'that model'} anymore. Pick another model on the Model page in ${PANEL}.` : /rejected/.test(r?.reason ?? '') ? downNote(s, r.reason) : `${downNote(s, r?.reason)} ${s.custom ? 'Start it' : 'Open it'}, then ask me again!`;
+  if (!vl) {
+    if (!ensureModel()) { openPanel('model'); return 'Sign in to an AI provider first: I opened the Model page for you. Then ask me again!'; }
+    if (config.provider === 'local') {
+      if (!getModel(config.model)) await syncLocal();
+      const s = serverFor(servers(), config.model), r = s && local.status.get(s.id);
+      if (!getModel(config.model)) {
+        if (!s) return `That model's server isn't on the Model page in ${PANEL} anymore. Pick another model there.`;
+        return r?.ok ? `${s.label} doesn't have ${parseLocalModelId(config.model)?.rawId ?? 'that model'} anymore. Pick another model on the Model page in ${PANEL}.` : /rejected/.test(r?.reason ?? '') ? downNote(s, r.reason) : `${downNote(s, r?.reason)} ${s.custom ? 'Start it' : 'Open it'}, then ask me again!`;
+      }
+      await measureLocal(config.model);
     }
-    await measureLocal(config.model);
   }
   if (!session) { session = newSession(config.provider, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
   if (agentStale && agent) { agent = null; }
   agentStale = false;
   let cc;
-  try { cc = await claudeCodeRoute(); } catch (e) { return aloud(problem('reply', e, { who: PROVIDER_LABELS[config.provider] })); }
-  if (agent && agentRoute !== (cc ? 'claude-code' : 'api')) agent = null; // signed in or out of Claude meanwhile
+  if (!vl) {
+    try { cc = await claudeCodeRoute(); } catch (e) { return aloud(problem('reply', e, { who: PROVIDER_LABELS[config.provider] })); }
+  }
+  const route = vl ? 'opencode' : cc ? 'claude-code' : 'api';
+  if (agent && agentRoute !== route) agent = null; // signed in or out of Claude, or V took or released the request, meanwhile
   if (!agent) {
-    try { const c = await credsFor(); credsBaseUrl = c.baseUrl; credsAccountId = c.accountId; } catch { credsBaseUrl = undefined; credsAccountId = undefined; }
-    makeAgent(cc);
+    if (!vl) {
+      try { const c = await credsFor(); credsBaseUrl = c.baseUrl; credsAccountId = c.accountId; } catch { credsBaseUrl = undefined; credsAccountId = undefined; }
+    }
+    makeAgent(cc, vl);
   }
   return null;
 }
@@ -1245,7 +1334,7 @@ const snoozeListenOn = () => VOICE_OK && !!config.voice && !!config.snoozeListen
 async function prompt(text, image = null, note = '', byVoice = false, news = null, listenAfter = false, retried = false) {
   // A new request (or "stop") silences an alarm still ringing from a reminder.
   alarm.stop();
-  const notReady = await readyAgent();
+  const notReady = await readyAgent(text);
   // Told once its turn starts, however it goes: the corner and the live state still have the result, so no retries.
   if (!retried) desk.started(news);
   if (notReady) return say(notReady, 'concerned');
@@ -1326,13 +1415,18 @@ async function prompt(text, image = null, note = '', byVoice = false, news = nul
     };
     const ctl = controller;
     // 12 s with nothing at all from the model: give up on this one and let enqueue try a fallback once. The long
-    // stall watch below still covers a model that starts and then goes quiet mid-answer.
-    firstWatch = firstEventWatch(FIRST_TOKEN_MS, () => {
+    // stall watch below still covers a model that starts and then goes quiet mid-answer. V starts cold (its own
+    // model and tools boot with the session), so a delegated turn gets a wider first-token window and a longer
+    // quiet limit — the bridge enforces its own run timeout and transport-failure cap on top of these.
+    const onV = agentRoute === 'opencode';
+    const firstMs = onV ? 90_000 : FIRST_TOKEN_MS;
+    const stallMs = onV ? 600_000 : STALL_MS;
+    firstWatch = firstEventWatch(firstMs, () => {
       retryWanted = true;
-      logLine('first_token_timeout', { turn, provider: config.provider, model: config.model, ms: FIRST_TOKEN_MS });
+      logLine('first_token_timeout', { turn, provider: config.provider, model: config.model, ms: firstMs, route: agentRoute });
       ctl.abort();
     });
-    watch = stallWatch(STALL_MS, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t }); ctl.abort(); });
+    watch = stallWatch(stallMs, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t, route: agentRoute }); ctl.abort(); });
     for await (const e of agentEvents(agent.prompt(content))) {
       firstWatch.event(e);
       watch.event(e);
@@ -1975,7 +2069,7 @@ function panel() {
 }
 // Opens the panel on a page (the one-time tab rides on its next state).
 let panelTab = null;
-function openPanel(tab) { panelTab = tab; send({ type: 'panel_show' }); if (panelOpen) panel(); }
+function openPanel(tab) { panelTab = tab; send({ type: 'panel_show' }); vlinkProbe(true); if (panelOpen) panel(); }
 const panelNote = (text, bad = false, p = null) => panelOpen && send({ type: 'panel', msg: { kind: 'note', text, bad, ...(p ? linked(p) : {}) } });
 function brainState() {
   const saved = migrateBrain(config.secondBrain), using = brain();
@@ -2056,6 +2150,9 @@ function panelState() {
         note: !on || !r ? '' : !r.ok ? downNote(x, r.reason) : r.models.length ? '' : noModelsNote(x, r.all, true) };
     }),
     loggingIn,
+    // The OpenCode (V) bridge: which requests delegate to it, whether its service answered the last probe,
+    // and its version. `checked` is false until the first probe lands, so the panel never guesses.
+    vlink: { mode: vlinkMode(), connected: vlinkCache.connected, version: vlinkCache.version, checked: vlinkCache.at > 0 },
     recent: activity.recent,
     usage: usageToday.requests ? { requests: usageToday.requests, tokens: usageToday.tokens } : null,
     facts: listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })),
@@ -2331,6 +2428,15 @@ async function onMenu(id, via) {
     config.allowActions = !config.allowActions; agents.setAllow(config.allowActions); saveConfig(); menu(); // live section picks this up
     say(config.allowActions ? 'File edits and commands are on. I promise to be careful.' : 'File edits and commands are off. Hands to myself!', config.allowActions ? 'determined' : 'happy');
   } else if (id === 'brief') { config.brief = !config.brief; saveConfig(); menu(); }
+  else if (id === 'opencodebridge') {
+    // off → code → always → off: how much of the chat delegates to the operator's OpenCode (V).
+    const order = ['off', 'code', 'always'];
+    config.opencodeBridge = order[(order.indexOf(vlinkMode()) + 1) % order.length];
+    saveConfig(); agentStale = true; menu(); vlinkProbe(true);
+    panelNote(config.opencodeBridge === 'off' ? 'OpenCode (V) bridge off: everything answers here.'
+      : config.opencodeBridge === 'always' ? 'OpenCode (V) bridge on for every request.'
+        : 'OpenCode (V) bridge on for coding tasks.');
+  }
   else if (id === 'localawareness') { config.local_awareness = !config.local_awareness; saveConfig(); menu(); }
   else if (id === 'studiolisten') { studioWriting = !studioWriting; panel(); }
   else if (id === 'login') setLogin(!login.on);
@@ -2716,6 +2822,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (m.type === 'agent_open') agents.openFile(String(m.id), String(m.path ?? '')).catch((e) => console.error('agent open', e));
   else if (m.type === 'agent_folder') agents.openFolder(String(m.id), { files: m.files === true }).catch((e) => console.error('agent folder', e));
   else if (m.type === 'agent_dismiss') agents.dismiss(String(m.id));
+  // The /ultron page: scripted-or-brain chat, Fish REST voice, and the connection status it shows in settings.
+  else if (m.type === 'ultron_chat' && typeof m.text === 'string') ultron.chat({ id: m.id, text: m.text, history: Array.isArray(m.history) ? m.history : [] }).catch((e) => console.error('ultron chat', e));
+  else if (m.type === 'ultron_tts' && typeof m.text === 'string') ultron.tts({ id: m.id, text: m.text, speed: m.speed }).catch((e) => console.error('ultron tts', e));
+  else if (m.type === 'ultron_status') ultron.status().catch((e) => console.error('ultron status', e));
 }).on('close', () => {
   // The app quit (or is restarting for an update): save a reply still running, let the last saves land, never hang.
   if (busy) syncSession();

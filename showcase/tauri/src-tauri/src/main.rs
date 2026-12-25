@@ -37,6 +37,8 @@ static SIDEKICK_OVERLAY: Mutex<Option<String>> = Mutex::new(None);
 static ONBOARDING: AtomicBool = AtomicBool::new(false);
 const ONBOARDING_LABEL: &str = "onboarding";
 const PANEL_LABEL: &str = "panel";
+/// The ULTRON page: its own window, opened from the launcher rail, the panel sidebar, or `open_ultron`.
+const ULTRON_LABEL: &str = "ultron";
 /// The full application window: opens on launch, lives in the taskbar, holds the launcher page.
 const MAIN_LABEL: &str = "main";
 const MAIN_W: f64 = 1200.0;
@@ -126,6 +128,12 @@ fn to_panel(app: &AppHandle, msg: &Value) {
 fn to_onboarding(app: &AppHandle, msg: &Value) {
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.eval(format!("window.__onboard&&__onboard({msg})"));
+    }
+}
+
+fn to_ultron(app: &AppHandle, msg: &Value) {
+    if let Some(w) = app.get_webview_window(ULTRON_LABEL) {
+        let _ = w.eval(format!("window.__ultron&&__ultron({msg})"));
     }
 }
 
@@ -727,14 +735,57 @@ fn show_main(app: &AppHandle, toggle: bool) {
     }
 }
 
+// NOTE: these four are `async fn` on purpose. A plain `#[tauri::command] fn` runs on the main thread, and
+// building a window from there deadlocks (build() posts to the event loop and waits for it). Async commands
+// run on the async runtime, so the event loop stays free to create the window. Launcher rail links call these.
 #[tauri::command]
-fn open_panel(app: AppHandle) {
-    show_panel(&app, None, false);
+async fn open_panel(app: AppHandle) {
+    show_panel(&app, None, false, "panel/index.html");
 }
 
 #[tauri::command]
-fn open_setup(app: AppHandle) {
+async fn open_setup(app: AppHandle) {
     open_onboarding(&app, None);
+}
+
+/// Switch the panel to a named tab if it's already open; otherwise open a fresh window carrying
+/// `?tab=` so panel.js applies it on load (PANES-guarded). Launcher spine entries route here.
+#[tauri::command]
+async fn open_panel_tab(app: AppHandle, tab: String) {
+    if let Some(w) = app.get_webview_window(PANEL_LABEL) {
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.eval(format!("window.__panelTab&&__panelTab(\"{}\")", tab));
+            let _ = w.set_focus();
+            activate_window(&app, PANEL_LABEL);
+            return;
+        }
+    }
+    show_panel(&app, None, false, &format!("panel/index.html?tab={}", tab));
+}
+
+/// The ULTRON page. Brings the existing window forward, or opens a new one on `ultron/index.html`.
+#[tauri::command]
+async fn open_ultron(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(ULTRON_LABEL) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        activate_window(&app, ULTRON_LABEL);
+        return;
+    }
+    let b = WebviewWindowBuilder::new(&app, ULTRON_LABEL, WebviewUrl::App("ultron/index.html".into()))
+        .title("ULTRON")
+        .inner_size(1120.0, 760.0)
+        .min_inner_size(720.0, 560.0)
+        .resizable(true)
+        .center()
+        .accept_first_mouse(true)
+        .focused(true)
+        .background_color(tauri::window::Color(5, 2, 3, 255));
+    match b.build() {
+        Ok(_) => activate_window(&app, ULTRON_LABEL),
+        Err(e) => eprintln!("ultron window failed to open: {e}"),
+    }
 }
 
 // ---------- panel ----------
@@ -769,7 +820,7 @@ pub(crate) fn hide_panel(app: &AppHandle, why: &'static str) {
 
 /// Opens the panel by the icon (or closes it if it's open). `toggle`: false from the menu's Open Panel, which
 /// only opens. The icon's rect comes with a click; from the menu, it's asked for.
-fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
+fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool, url: &str) {
     let existing = app.get_webview_window(PANEL_LABEL);
     if let Some(w) = &existing {
         if w.is_visible().unwrap_or(false) {
@@ -795,7 +846,7 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
     let w = match existing {
         Some(w) => w,
         None => {
-            let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App("panel/index.html".into()))
+            let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App(url.into()))
                 .title("J.A.R.V.I.S")
                 .inner_size(PANEL_W, PANEL_H)
                 .resizable(false)
@@ -1570,7 +1621,7 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                 to_panel(app, m);
             }
         }
-        Some("panel_show") => show_panel(app, None, false),
+        Some("panel_show") => show_panel(app, None, false, "panel/index.html"),
         Some("diagnostics") => {
             let app = app.clone();
             thread::spawn(move || to_sidecar(&app, &diagnostics(&app)));
@@ -1584,6 +1635,11 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
         }
         Some("onboarding") => open_onboarding(app, msg.get("mode").and_then(Value::as_str)),
+        Some("ultron") => {
+            if let Some(m) = msg.get("msg") {
+                to_ultron(app, m);
+            }
+        }
         Some("keybinds") => {
             for (slot, which) in [(0usize, "summon"), (1, "snap"), (2, "list")] {
                 if let Some(accel) = msg.get(which).and_then(Value::as_str) {
@@ -1703,7 +1759,7 @@ fn cli_action(args: &[String]) -> Option<&'static str> {
 fn second_launch(app: &AppHandle, args: &[String]) {
     match cli_action(args) {
         Some("summon") => to_overlays(app, &json!({ "kind": "summon" })),
-        Some("panel") => show_panel(app, None, false),
+        Some("panel") => show_panel(app, None, false, "panel/index.html"),
         // The sidecar's to do: it knows whether voice is on and ready, and owns the ask bubble and the list.
         Some(action) => to_sidecar(app, &json!({ "type": "cli", "action": action })),
         None => show_main(app, false),
@@ -1725,7 +1781,7 @@ fn main() {
         .manage(TalkChord(Mutex::new(vec!["control".into(), "option".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, open_panel, open_setup, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, open_panel, open_panel_tab, open_ultron, open_setup, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),
